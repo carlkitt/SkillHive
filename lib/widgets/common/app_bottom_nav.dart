@@ -1,61 +1,56 @@
 import 'package:flutter/material.dart';
 import '/screens/home/main_screen.dart'; // Import MainScreen
+import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
 
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final Function(int) onTap;
 
   const AppBottomNav({
-    super.key,
+    Key? key,
     required this.currentIndex,
     required this.onTap,
-  });
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return BottomNavigationBar(
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.notifications),
+          label: 'Notifications',
+        ),
+        BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Stats'),
+        BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+      ],
       currentIndex: currentIndex,
+      selectedItemColor: Colors.grey, // Ensure selected icon color is grey
+      unselectedItemColor: Colors.grey, // Ensure unselected icon color is grey
+      type: BottomNavigationBarType.fixed, // Ensure consistent icon behavior
       onTap: (index) {
         if (index == 0) {
-          // Navigate to MainScreen when "Beehive" is tapped
-          Navigator.pushReplacement(
+          Navigator.pushReplacementNamed(
             context,
-            MaterialPageRoute(builder: (context) => const MainScreen()),
-          );
-        } else {
-          // Call the provided onTap callback for other actions
-          onTap(index);
+            '/main',
+          ); // Navigate to MainScreen
+        } else if (index == 1) {
+          Navigator.pushReplacementNamed(
+            context,
+            '/notifications',
+          ); // Navigate to Notifications
+        } else if (index == 2) {
+          Navigator.pushReplacementNamed(
+            context,
+            '/stats',
+          ); // Navigate to Stats
+        } else if (index == 3) {
+          Navigator.pushReplacementNamed(
+            context,
+            '/profile',
+          ); // Navigate to ProfileScreen
         }
       },
-      items: const [
-        BottomNavigationBarItem(
-          icon: ImageIcon(
-            AssetImage('assets/images/bottombar_icons/beehive.png'),
-          ),
-          label: 'Home',
-        ),
-        BottomNavigationBarItem(
-          icon: ImageIcon(
-            AssetImage('assets/images/bottombar_icons/notification.png'),
-          ),
-          label: 'Notification',
-        ),
-        BottomNavigationBarItem(
-          icon: ImageIcon(
-            AssetImage('assets/images/bottombar_icons/leaderboard.png'),
-          ),
-          label: 'Leaderboard',
-        ),
-        BottomNavigationBarItem(
-          icon: ImageIcon(
-            AssetImage('assets/images/bottombar_icons/profile.png'),
-          ),
-          label: 'Profile',
-        ),
-      ],
-      selectedItemColor: Colors.black,
-      unselectedItemColor: Colors.grey,
-      backgroundColor: Colors.yellow,
     );
   }
 }

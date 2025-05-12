@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '/widgets/common/app_header.dart';
-import '/widgets/common/app_bottom_nav.dart';
 import '/widgets/home/category_section.dart';
 import '/widgets/home/skills_section.dart';
 import '/screens/home/search_screen.dart'; // Import the SearchScreen
-import '/screens/shop/shop_screen.dart'; // Import the ShopScreen
+import '/screens/shop/shop_screen.dart';
+import '/widgets/common/app_bottom_nav.dart';
+import '/screens/profile/profile_screen.dart'; // Import AppBottomNav
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -14,25 +15,27 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
-
-  void _onBottomNavTapped(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
-
-    print('Tapped on nav item: $index');
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[300],
 
-      // ✅ Reusable bottom navigation
       bottomNavigationBar: AppBottomNav(
-        currentIndex: _currentIndex,
-        onTap: _onBottomNavTapped,
+        currentIndex: 0, // Set the active tab to Home
+        onTap: (index) {
+          if (index == 0) {
+            //Do nothing, already on Home
+          } else if (index == 1) {
+            // Navigate to Notifications
+          } else if (index == 2) {
+            // Navigate to Stats
+          } else if (index == 3) {
+            Navigator.pushReplacementNamed(
+              context,
+              '/profile',
+            ); // Navigate to ProfileScreen
+          }
+        },
       ),
 
       body: SafeArea(
