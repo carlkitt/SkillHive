@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+
+class AppHeader extends StatelessWidget {
+  final TextEditingController? searchController;
+  final VoidCallback? onSearchTap;
+  final VoidCallback? onSearchSubmitted;
+  final bool isSearchScreen; // Flag to determine if it's on the SearchScreen
+
+  const AppHeader({
+    Key? key,
+    this.searchController,
+    this.onSearchTap,
+    this.onSearchSubmitted,
+    this.isSearchScreen = false, // Default to false
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.yellow[400],
+        border: Border.all(color: Colors.grey[800]!),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Profile Picture with Border and Badge
+          Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  image: const DecorationImage(
+                    image: AssetImage(
+                      'assets/images/profile_icons/profile_boarder.png',
+                    ), // Replace with your border image
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                child: const CircleAvatar(
+                  radius: 24,
+                  backgroundColor: Colors.yellow,
+                  child: Icon(Icons.person, size: 28, color: Colors.black),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Image.asset(
+                  'assets/images/profile_icons/badge.png', // Replace with your badge image
+                  width: 16,
+                  height: 16,
+                ),
+              ),
+            ],
+          ),
+
+          // Search Bar
+          Expanded(
+            child:
+                isSearchScreen
+                    ? _buildWritableSearchBar() // Writable search bar for SearchScreen
+                    : _buildTappableSearchBar(), // Tappable search bar for other screens
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTappableSearchBar() {
+    return GestureDetector(
+      onTap: onSearchTap, // Trigger the callback when tapped
+      child: Container(
+        margin: const EdgeInsets.only(left: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black12,
+              blurRadius: 4,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: const [
+            Icon(Icons.search, color: Colors.grey),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text('Search...', style: TextStyle(color: Colors.grey)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWritableSearchBar() {
+    return Container(
+      margin: const EdgeInsets.only(left: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.search, color: Colors.grey),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: searchController,
+              decoration: const InputDecoration(
+                hintText: 'Search...',
+                border: InputBorder.none,
+              ),
+              onSubmitted: (value) {
+                if (onSearchSubmitted != null) {
+                  onSearchSubmitted!();
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
