@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '/widgets/common/app_header.dart';
 import '/widgets/common/app_bottom_nav.dart';
+import '/widgets/home/search_results.dart';
+import '/widgets/home/search_suggestions.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({Key? key}) : super(key: key);
@@ -107,94 +109,29 @@ class _SearchScreenState extends State<SearchScreen> {
                     searchController: _searchController,
                     isSearchScreen: true, // Writable search bar
                   ),
-                  if (_suggestions.isNotEmpty)
-                    Container(
-                      color: Colors.white,
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: _suggestions.length,
-                        itemBuilder: (context, index) {
-                          return ListTile(
-                            title: Text(
-                              _suggestions[index],
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                            onTap: () {
-                              _searchController.text = _suggestions[index];
-                              _onSearchChanged(_suggestions[index]);
-                            },
-                          );
-                        },
-                      ),
-                    ),
+                  SearchSuggestions(
+                    suggestions: _suggestions,
+                    onSuggestionTap: (suggestion) {
+                      _searchController.text = suggestion;
+                      _onSearchChanged(suggestion);
+                    },
+                  ),
                   const Padding(
                     padding: EdgeInsets.all(16.0),
                     child: Text(
-                      'Suggestions',
+                      'Search Results',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                          childAspectRatio: 0.8,
-                        ),
-                    itemCount: _searchResults.length,
-                    itemBuilder: (context, index) {
-                      final result = _searchResults[index];
-                      return _buildSearchCard(
-                        result['title']!,
-                        result['image']!,
-                      );
-                    },
-                  ),
+                  SearchResults(searchResults: _searchResults),
                 ],
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSearchCard(String title, String imagePath) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 4,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12),
-                ),
-                image: DecorationImage(
-                  image: AssetImage(imagePath),
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
       ),
     );
   }

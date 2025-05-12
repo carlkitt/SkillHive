@@ -4,6 +4,7 @@ import '/widgets/common/app_bottom_nav.dart';
 import '/widgets/home/category_section.dart';
 import '/widgets/home/skills_section.dart';
 import '/screens/home/search_screen.dart'; // Import the SearchScreen
+import '/screens/shop/shop_screen.dart'; // Import the ShopScreen
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -20,7 +21,6 @@ class _MainScreenState extends State<MainScreen> {
       _currentIndex = index;
     });
 
-    // TODO: Handle navigation if needed for other screens
     print('Tapped on nav item: $index');
   }
 

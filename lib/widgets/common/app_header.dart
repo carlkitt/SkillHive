@@ -57,6 +57,17 @@ class AppHeader extends StatelessWidget {
             ],
           ),
 
+          // Shop Icon
+          IconButton(
+            icon: const Icon(Icons.shopping_cart, color: Colors.black),
+            onPressed: () {
+              Navigator.pushNamed(
+                context,
+                '/shop',
+              ); // Navigate to the correct route
+            },
+          ),
+
           // Search Bar
           Expanded(
             child:
