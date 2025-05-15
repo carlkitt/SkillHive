@@ -11,28 +11,36 @@ class SkillsSection extends StatelessWidget {
         'price': '₱100',
         'tutor': 'Juan Deguzman',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap': () => print('Tapped on C++ Problem Solving'),
+        'onTap':
+            (BuildContext context) =>
+                Navigator.pushNamed(context, '/tutor_session'),
       },
       {
         'title': 'Java Fundamentals',
         'price': '₱100',
         'tutor': 'Juan Deguzman',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap': () => print('Tapped on Java Fundamentals'),
+        'onTap':
+            (BuildContext context) =>
+                Navigator.pushNamed(context, '/tutor_session'),
       },
       {
         'title': 'SQL and Database Development',
         'price': '₱100',
         'tutor': 'Juan Deguzman',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap': () => print('Tapped on SQL and Database Development'),
+        'onTap':
+            (BuildContext context) =>
+                Navigator.pushNamed(context, '/tutor_session'),
       },
       {
         'title': 'PHP Backend Development',
         'price': '₱100',
         'tutor': 'Juan Deguzman',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap': () => print('Tapped on PHP Backend Development'),
+        'onTap':
+            (BuildContext context) =>
+                Navigator.pushNamed(context, '/tutor_session'),
       },
     ];
 
@@ -64,7 +72,7 @@ class SkillsSection extends StatelessWidget {
                 skill['price']!,
                 skill['tutor']!,
                 skill['image']!,
-                skill['onTap'],
+                () => skill['onTap'](context),
               );
             },
           ),
