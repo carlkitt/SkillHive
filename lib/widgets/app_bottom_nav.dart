@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '/screens/home/main_screen.dart'; // Import MainScreen
 import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
+import 'package:skillhive/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
 
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -21,7 +22,10 @@ class AppBottomNav extends StatelessWidget {
           icon: Icon(Icons.notifications),
           label: 'Notifications',
         ),
-        BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: 'Stats'),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.bar_chart),
+          label: 'Leaderboard',
+        ),
         BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
       ],
       currentIndex: currentIndex,
@@ -32,15 +36,22 @@ class AppBottomNav extends StatelessWidget {
       type: BottomNavigationBarType.fixed, // Ensure consistent behavior
       onTap: (index) {
         if (index == 0) {
-          Navigator.pushReplacement(
-            context,
+          Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(builder: (context) => const MainScreen()),
+            (route) => false,
           );
+        } else if (index == 1) {
+          if (ModalRoute.of(context)?.settings.name != '/notifications') {
+            Navigator.pushReplacementNamed(context, '/notifications');
+          }
+        } else if (index == 2) {
+          if (ModalRoute.of(context)?.settings.name != '/leaderboard') {
+            Navigator.pushReplacementNamed(context, '/leaderboard');
+          }
         } else if (index == 3) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const ProfileScreen()),
-          );
+          if (ModalRoute.of(context)?.settings.name != '/profile') {
+            Navigator.pushReplacementNamed(context, '/profile');
+          }
         } else {
           onTap(index); // Call the provided callback for other tabs
         }

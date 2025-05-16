@@ -137,18 +137,7 @@ class ProfileScreen extends StatelessWidget {
       bottomNavigationBar: AppBottomNav(
         currentIndex: 3, // Set the active tab to Profile
         onTap: (index) {
-          if (index == 0) {
-            Navigator.pushReplacementNamed(
-              context,
-              '/main',
-            ); // Navigate to MainScreen
-          } else if (index == 1) {
-            // Navigate to Notifications
-          } else if (index == 2) {
-            // Navigate to Stats
-          } else if (index == 3) {
-            // Stay on Profile (do nothing)
-          }
+          // Navigation handled by AppBottomNav
         },
       ),
     );

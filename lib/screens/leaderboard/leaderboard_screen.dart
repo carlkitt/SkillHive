@@ -1,0 +1,466 @@
+import 'package:flutter/material.dart';
+import 'package:skillhive/data/learner_profile.dart';
+import 'package:skillhive/widgets/app_bottom_nav.dart';
+
+class LeaderboardScreen extends StatefulWidget {
+  const LeaderboardScreen({Key? key}) : super(key: key);
+
+  @override
+  State<LeaderboardScreen> createState() => _LeaderboardScreenState();
+}
+
+class _LeaderboardScreenState extends State<LeaderboardScreen> {
+  String selectedRole = 'Tutor';
+  String selectedCollege = 'ALL';
+  String sortBy = 'overall'; // 'sessions', 'rating', 'overall'
+
+  final List<String> roles = ['Tutor', 'Student'];
+  final List<String> colleges = ['ALL', 'CCS', 'CE', 'CIE', 'CEA'];
+
+  // Mock data for leaderboard
+  final List<Map<String, dynamic>> leaderboardData = List.generate(10, (i) {
+    return {
+      'name': 'Juan Cruz',
+      'year': '3rd Year',
+      'course': 'Bachelor of Science in Information Technology',
+      'college': ['CCS', 'CE', 'CIE', 'CEA'][i % 4],
+      'sessions': 20 - i,
+      'rating': 4.9 - (i * 0.1),
+      'profilePic': learnerProfilePicture,
+      'profileBorder': learnerProfileBorder,
+      'badge': learnerBadge,
+    };
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Filter and sort data
+    List<Map<String, dynamic>> filtered =
+        leaderboardData
+            .where(
+              (e) =>
+                  (selectedCollege == 'ALL' || e['college'] == selectedCollege),
+            )
+            .toList();
+
+    if (sortBy == 'sessions') {
+      filtered.sort((a, b) => b['sessions'].compareTo(a['sessions']));
+    } else if (sortBy == 'rating') {
+      filtered.sort((a, b) => b['rating'].compareTo(a['rating']));
+    } else {
+      // overall: combine sessions and rating
+      filtered.sort(
+        (a, b) => ((b['sessions'] * b['rating']).compareTo(
+          a['sessions'] * a['rating'],
+        )),
+      );
+    }
+
+    // Determine the middle label and sublabel based on sortBy and selectedRole
+    String middleLabel;
+    String subLabel;
+    if (selectedRole == 'Student') {
+      if (sortBy == 'sessions') {
+        middleLabel = 'HoneySession Seekers';
+        subLabel = '(Most Sessions Attended)';
+      } else {
+        middleLabel = 'Honey Hoarders';
+        subLabel = '(Most Points Gathered)';
+      }
+    } else {
+      if (sortBy == 'sessions') {
+        middleLabel = 'Worker Bee Champs';
+        subLabel = '(Most Sessions Conducted)';
+      } else if (sortBy == 'overall') {
+        middleLabel = 'Grand Mentors';
+        subLabel = '(Combined Metrics)';
+      } else {
+        middleLabel = 'Top Nectar Givers';
+        subLabel = '(Top Rated Tutors)';
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: const Color.fromARGB(255, 219, 221, 202),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                // Header
+                Container(
+                  width: double.infinity,
+                  color: const Color.fromARGB(255, 254, 254, 179),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 16,
+                    horizontal: 0,
+                  ),
+                  child: Column(
+                    children: [
+                      // Hive + Logo
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'Hive',
+                            style: TextStyle(
+                              fontSize: 36,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Image.asset(
+                            'assets/images/skillhive_logo.png',
+                            height: 48,
+                          ),
+                        ],
+                      ),
+                      // Hall of Fame
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Hall of Fame',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      // Dropdowns and Title
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 16,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // Role Dropdown
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.07),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: DropdownButton<String>(
+                                value: selectedRole,
+                                items:
+                                    roles
+                                        .map(
+                                          (role) => DropdownMenuItem(
+                                            value: role,
+                                            child: Text(
+                                              role,
+                                              style: const TextStyle(
+                                                color: Colors.black,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged: (val) {
+                                  setState(() {
+                                    selectedRole = val!;
+                                    if (selectedRole == 'Student' &&
+                                        sortBy == 'rating') {
+                                      sortBy = 'sessions';
+                                    }
+                                  });
+                                },
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                                underline: Container(),
+                                borderRadius: BorderRadius.circular(8),
+                                dropdownColor: Colors.white,
+                              ),
+                            ),
+                            // Title
+                            Column(
+                              children: [
+                                Text(
+                                  middleLabel,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 20,
+                                  ),
+                                ),
+                                Text(
+                                  subLabel,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                              ],
+                            ),
+                            // College Dropdown
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.07),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: DropdownButton<String>(
+                                value: selectedCollege,
+                                items:
+                                    colleges
+                                        .map(
+                                          (college) => DropdownMenuItem(
+                                            value: college,
+                                            child: Text(
+                                              college,
+                                              style: const TextStyle(
+                                                color: Colors.black,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged: (val) {
+                                  setState(() {
+                                    selectedCollege = val!;
+                                  });
+                                },
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                                underline: Container(),
+                                borderRadius: BorderRadius.circular(8),
+                                dropdownColor: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, thickness: 1),
+                // Add extra space at the bottom for the floating popup
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(
+                      bottom: 72,
+                    ), // Add space for popup
+                    itemCount: filtered.length,
+                    itemBuilder: (context, i) {
+                      final user = filtered[i];
+                      IconData? beeIcon;
+                      Color? beeColor;
+                      if (i == 0) {
+                        beeIcon = Icons.emoji_events;
+                        beeColor = Colors.amber[700];
+                      } else if (i == 1) {
+                        beeIcon = Icons.emoji_events;
+                        beeColor = Colors.grey;
+                      } else if (i == 2) {
+                        beeIcon = Icons.emoji_events;
+                        beeColor = Colors.brown;
+                      }
+                      return Container(
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        child: Card(
+                          color: Colors.white, // <-- Set card color to white
+                          elevation: 0,
+                          margin: EdgeInsets.zero,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.zero,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 8,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '${i + 1}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor: const Color.fromARGB(
+                                    255,
+                                    255,
+                                    255,
+                                    255,
+                                  ),
+                                  child: Icon(
+                                    Icons.person,
+                                    color: Colors.black,
+                                    size: 32,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Text(
+                                            user['name'],
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 17,
+                                            ),
+                                          ),
+                                          if (i == 0)
+                                            const Padding(
+                                              padding: EdgeInsets.only(left: 6),
+                                              child: Icon(
+                                                Icons.emoji_events,
+                                                color: Color(0xFFFFD700),
+                                                size: 22,
+                                              ),
+                                            )
+                                          else if (i == 1)
+                                            const Padding(
+                                              padding: EdgeInsets.only(left: 6),
+                                              child: Icon(
+                                                Icons.emoji_events,
+                                                color: Colors.grey,
+                                                size: 22,
+                                              ),
+                                            )
+                                          else if (i == 2)
+                                            const Padding(
+                                              padding: EdgeInsets.only(left: 6),
+                                              child: Icon(
+                                                Icons.emoji_events,
+                                                color: Color(0xFFCD7F32),
+                                                size: 22,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      Text(
+                                        user['year'],
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                      Text(
+                                        user['course'],
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      user['rating'].toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 22,
+                                      ),
+                                    ),
+                                    const Text(
+                                      'Average Rating',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+            // Floating popup bar
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 16,
+              child: Center(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.yellow[700],
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.timeline,
+                          color:
+                              sortBy == 'sessions'
+                                  ? Colors.black
+                                  : Colors.white,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            sortBy = 'sessions';
+                          });
+                        },
+                      ),
+                      if (selectedRole == 'Tutor')
+                        IconButton(
+                          icon: Icon(
+                            Icons.star,
+                            color:
+                                sortBy == 'rating'
+                                    ? Colors.black
+                                    : Colors.white,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              sortBy = 'rating';
+                            });
+                          },
+                        ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.leaderboard,
+                          color:
+                              sortBy == 'overall' ? Colors.black : Colors.white,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            sortBy = 'overall';
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: AppBottomNav(
+        currentIndex: 2,
+        onTap: (index) {
+          // Navigation handled by AppBottomNav
+        },
+      ),
+    );
+  }
+}

@@ -3,10 +3,13 @@ import 'login.dart';
 import 'screens/shop/shop_screen.dart'; // Import the ShopScreen
 import 'screens/profile/profile_screen.dart'; // Import ProfileScreen
 import 'screens/tutor/tutor_session.dart'; // adjust path as needed
+import 'screens/notification/notification_screen.dart'; // Add this import
+import 'screens/leaderboard/leaderboard_screen.dart'; // Add this import
 import 'models/session_info.dart';
 import 'models/feedback.dart';
 import 'models/tutor.dart';
-import 'data/mock_data.dart'; // Import mock data
+import 'data/mock_data.dart';
+import 'screens/leaderboard/leaderboard_screen.dart'; // Import mock data
 
 void main() {
   runApp(SkillHiveApp());
@@ -36,6 +39,10 @@ class SkillHiveApp extends StatelessWidget {
               feedbacks: mockFeedbacks,
               tutor: mockTutor,
             ),
+        '/notifications':
+            (context) => const NotificationScreen(), // Add this route
+        '/leaderboard':
+            (context) => const LeaderboardScreen(), // Add this route
       },
     );
   }

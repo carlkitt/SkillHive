@@ -7,6 +7,7 @@ import '/screens/shop/shop_screen.dart';
 import '/widgets/common/app_bottom_nav.dart';
 import '/screens/profile/profile_screen.dart'; // Import AppBottomNav
 import 'package:skillhive/data/learner_profile.dart';
+import 'package:skillhive/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -24,18 +25,7 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: AppBottomNav(
         currentIndex: 0, // Set the active tab to Home
         onTap: (index) {
-          if (index == 0) {
-            //Do nothing, already on Home
-          } else if (index == 1) {
-            // Navigate to Notifications
-          } else if (index == 2) {
-            // Navigate to Stats
-          } else if (index == 3) {
-            Navigator.pushReplacementNamed(
-              context,
-              '/profile',
-            ); // Navigate to ProfileScreen
-          }
+          // Navigation handled by AppBottomNav
         },
       ),
 
