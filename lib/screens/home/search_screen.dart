@@ -3,6 +3,7 @@ import '/widgets/common/app_header.dart';
 import '/widgets/common/app_bottom_nav.dart';
 import '/widgets/home/search_results.dart';
 import '/widgets/home/search_suggestions.dart';
+import 'package:skillhive/data/search_mock_data.dart'; // <-- Add this import
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({Key? key}) : super(key: key);
@@ -16,37 +17,11 @@ class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<Map<String, String>> _searchResults = [];
   List<String> _suggestions = [];
-  final List<Map<String, String>> _allResults = [
-    {
-      'title': 'Java Fundamentals',
-      'image': 'assets/images/mainpage_pictures/place_holder.png',
-    },
-    {
-      'title': 'Array - Java Language',
-      'image': 'assets/images/mainpage_pictures/place_holder.png',
-    },
-    {
-      'title': 'Flutter Development',
-      'image': 'assets/images/mainpage_pictures/place_holder.png',
-    },
-    {
-      'title': 'Python Basics',
-      'image': 'assets/images/mainpage_pictures/place_holder.png',
-    },
-  ];
-
-  final List<String> _allSuggestions = [
-    'Java Basics',
-    'Java Fundamentals',
-    'Flutter Development',
-    'Python Basics',
-    'Array - Java Language',
-  ];
 
   @override
   void initState() {
     super.initState();
-    _searchResults = _allResults; // Initially show all results
+    _searchResults = allSearchResults; // <-- Use imported mock data
     _searchController.addListener(() {
       _onSearchChanged(_searchController.text);
     });
@@ -55,11 +30,11 @@ class _SearchScreenState extends State<SearchScreen> {
   void _onSearchChanged(String query) {
     setState(() {
       if (query.isEmpty) {
-        _searchResults = _allResults;
+        _searchResults = allSearchResults; // <-- Use imported mock data
         _suggestions = [];
       } else {
         _searchResults =
-            _allResults
+            allSearchResults
                 .where(
                   (result) => result['title']!.toLowerCase().contains(
                     query.toLowerCase(),
@@ -68,7 +43,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 .toList();
 
         _suggestions =
-            _allSuggestions
+            allSearchSuggestions
                 .where(
                   (suggestion) =>
                       suggestion.toLowerCase().contains(query.toLowerCase()),

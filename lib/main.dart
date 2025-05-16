@@ -6,6 +6,7 @@ import 'screens/tutor/tutor_session.dart'; // adjust path as needed
 import 'models/session_info.dart';
 import 'models/feedback.dart';
 import 'models/tutor.dart';
+import 'data/mock_data.dart'; // Import mock data
 
 void main() {
   runApp(SkillHiveApp());
@@ -31,38 +32,9 @@ class SkillHiveApp extends StatelessWidget {
         '/profile': (context) => ProfileScreen(), // Define the '/profile' route
         '/tutor_session':
             (context) => TutorSessionScreen(
-              sessionInfo: SessionInfo(
-                price: '₱100',
-                title: 'Graphic Design (Canva, Photoshop)',
-                successfulSessions: 8,
-                rating: 4.3,
-                ratingCount: 10,
-              ),
-              feedbacks: [
-                FeedbackModel(
-                  profileUrl: '',
-                  name: 'Angelo',
-                  helpfulCount: 16,
-                  rating: 5,
-                  comment: 'Great tutor! Very helpful and knowledgeable.',
-                ),
-                FeedbackModel(
-                  profileUrl: '',
-                  name: 'Jong',
-                  helpfulCount: 12,
-                  rating: 4,
-                  comment: 'Explains concepts clearly. Would recommend!',
-                ),
-              ],
-              tutor: Tutor(
-                profileUrl: '',
-                status: 'IN SESSION',
-                fullname: 'Jenna Tangogo',
-                course: 'BS Information Technology, 3rd Year',
-                totalRating: 4.4,
-                totalSessions: 8,
-                chatResponse: '80%',
-              ),
+              sessionInfo: mockSessionInfo,
+              feedbacks: mockFeedbacks,
+              tutor: mockTutor,
             ),
       },
     );

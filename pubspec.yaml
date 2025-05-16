@@ -97,3 +97,6 @@ flutter:
     - assets/images/profile_icons/
     - assets/images/vouchers/
     - assets/images/
+    - assets/images/learner/profile/
+    - assets/images/learner/borders/
+    - assets/images/learner/badges/

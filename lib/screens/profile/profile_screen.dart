@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '/screens/shop/shop_screen.dart'; // Import ShopScreen
 import '/widgets/app_bottom_nav.dart'; // Import AppBottomNav
+import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -60,13 +61,13 @@ class ProfileScreen extends StatelessWidget {
                     CircleAvatar(
                       radius: 45, // Profile border size
                       backgroundImage: AssetImage(
-                        'assets/images/profile_icons/profile_boarder.png',
+                        learnerProfileBorder, // <-- Use centralized border
                       ),
                     ),
                     CircleAvatar(
                       radius: 40, // Profile picture size
                       backgroundImage: AssetImage(
-                        'assets/images/mainpage_pictures/profile_pic.png',
+                        learnerProfilePicture, // <-- Use centralized profile picture
                       ),
                     ),
                     Positioned(
@@ -75,7 +76,7 @@ class ProfileScreen extends StatelessWidget {
                       child: CircleAvatar(
                         radius: 12,
                         backgroundImage: AssetImage(
-                          'assets/images/profile_icons/badge.png',
+                          learnerBadge, // <-- Use centralized badge
                         ),
                       ),
                     ),

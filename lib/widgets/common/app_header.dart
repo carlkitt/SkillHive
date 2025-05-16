@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 
 class AppHeader extends StatelessWidget {
   final TextEditingController? searchController;
@@ -32,24 +33,26 @@ class AppHeader extends StatelessWidget {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  image: const DecorationImage(
+                  image: DecorationImage(
                     image: AssetImage(
-                      'assets/images/profile_icons/profile_boarder.png',
-                    ), // Replace with your border image
+                      learnerProfileBorder, // <-- Use centralized border
+                    ),
                     fit: BoxFit.cover,
                   ),
                 ),
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 24,
+                  backgroundImage: AssetImage(learnerProfilePicture), // <-- Use centralized profile picture
                   backgroundColor: Colors.yellow,
-                  child: Icon(Icons.person, size: 28, color: Colors.black),
+                  // Optionally, fallback to icon if image is not available
+                  // child: Icon(Icons.person, size: 28, color: Colors.black),
                 ),
               ),
               Positioned(
                 top: 0,
                 right: 0,
                 child: Image.asset(
-                  'assets/images/profile_icons/badge.png', // Replace with your badge image
+                  learnerBadge, // <-- Use centralized badge
                   width: 16,
                   height: 16,
                 ),

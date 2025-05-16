@@ -6,6 +6,7 @@ import '/screens/home/search_screen.dart'; // Import the SearchScreen
 import '/screens/shop/shop_screen.dart';
 import '/widgets/common/app_bottom_nav.dart';
 import '/screens/profile/profile_screen.dart'; // Import AppBottomNav
+import 'package:skillhive/data/learner_profile.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
