@@ -10,6 +10,8 @@ import 'models/feedback.dart';
 import 'models/tutor.dart';
 import 'data/mock_data.dart';
 import 'screens/home/main_screen.dart'; // Import MainScreen
+import 'screens/cart/hivecart_screen.dart'; // Import HiveCartScreen
+import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 
 void main() {
   runApp(SkillHiveApp());
@@ -42,6 +44,7 @@ class SkillHiveApp extends StatelessWidget {
         '/notifications': (context) => const NotificationScreen(),
         '/leaderboard': (context) => const LeaderboardScreen(),
         '/main': (context) => const MainScreen(), // Add this if not present
+        '/hivecart': (context) => HiveCartScreen(),
         // '/stats': ... <-- REMOVE any '/stats' route
       },
     );

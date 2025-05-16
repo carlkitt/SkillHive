@@ -26,7 +26,7 @@ class ProfileScreen extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.shopping_cart),
               onPressed: () {
-                // Handle cart icon tap
+                Navigator.pushNamed(context, '/hivecart');
               },
             ),
             IconButton(
