@@ -80,6 +80,61 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       }
     }
 
+    // Determine which value to show on the right column based on sortBy and selectedRole
+    String getRightLabel() {
+      if (selectedRole == 'Student') {
+        if (sortBy == 'sessions') {
+          return 'Sessions Attended';
+        } else {
+          return 'Points';
+        }
+      } else {
+        if (sortBy == 'sessions') {
+          return 'Sessions';
+        } else if (sortBy == 'rating') {
+          return 'Average Rating';
+        } else {
+          return 'Overall';
+        }
+      }
+    }
+
+    String getRightValue(Map<String, dynamic> user) {
+      if (selectedRole == 'Student') {
+        if (sortBy == 'sessions') {
+          return '${user['sessions']}';
+        } else {
+          return '${user['sessions'] * 10}'; // Example points
+        }
+      } else {
+        if (sortBy == 'sessions') {
+          return '${user['sessions']}';
+        } else if (sortBy == 'rating') {
+          return user['rating'].toStringAsFixed(1);
+        } else {
+          return (user['sessions'] * user['rating']).toStringAsFixed(1);
+        }
+      }
+    }
+
+    Icon getRightIcon() {
+      if (selectedRole == 'Student') {
+        if (sortBy == 'sessions') {
+          return const Icon(Icons.timeline, size: 22, color: Colors.black);
+        } else {
+          return const Icon(Icons.emoji_events, size: 22, color: Colors.amber);
+        }
+      } else {
+        if (sortBy == 'sessions') {
+          return const Icon(Icons.timeline, size: 22, color: Colors.black);
+        } else if (sortBy == 'rating') {
+          return const Icon(Icons.star, size: 22, color: Colors.amber);
+        } else {
+          return const Icon(Icons.leaderboard, size: 22, color: Colors.black);
+        }
+      }
+    }
+
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 219, 221, 202),
       body: SafeArea(
@@ -358,16 +413,22 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    Text(
-                                      user['rating'].toStringAsFixed(1),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 22,
-                                      ),
+                                    Row(
+                                      children: [
+                                        getRightIcon(),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          getRightValue(user),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 18,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const Text(
-                                      'Average Rating',
-                                      style: TextStyle(fontSize: 12),
+                                    Text(
+                                      getRightLabel(),
+                                      style: const TextStyle(fontSize: 12),
                                     ),
                                   ],
                                 ),

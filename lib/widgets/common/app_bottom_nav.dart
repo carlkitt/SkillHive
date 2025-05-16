@@ -42,7 +42,7 @@ class AppBottomNav extends StatelessWidget {
         } else if (index == 2) {
           Navigator.pushReplacementNamed(
             context,
-            '/stats',
+            '/leaderboard',
           ); // Navigate to Stats
         } else if (index == 3) {
           Navigator.pushReplacementNamed(

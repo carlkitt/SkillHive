@@ -9,7 +9,7 @@ import 'models/session_info.dart';
 import 'models/feedback.dart';
 import 'models/tutor.dart';
 import 'data/mock_data.dart';
-import 'screens/leaderboard/leaderboard_screen.dart'; // Import mock data
+import 'screens/home/main_screen.dart'; // Import MainScreen
 
 void main() {
   runApp(SkillHiveApp());
@@ -31,18 +31,18 @@ class SkillHiveApp extends StatelessWidget {
       home: LoginScreen(),
       debugShowCheckedModeBanner: false,
       routes: {
-        '/shop': (context) => ShopScreen(), // Define the '/shop' route
-        '/profile': (context) => ProfileScreen(), // Define the '/profile' route
+        '/shop': (context) => ShopScreen(),
+        '/profile': (context) => ProfileScreen(),
         '/tutor_session':
             (context) => TutorSessionScreen(
               sessionInfo: mockSessionInfo,
               feedbacks: mockFeedbacks,
               tutor: mockTutor,
             ),
-        '/notifications':
-            (context) => const NotificationScreen(), // Add this route
-        '/leaderboard':
-            (context) => const LeaderboardScreen(), // Add this route
+        '/notifications': (context) => const NotificationScreen(),
+        '/leaderboard': (context) => const LeaderboardScreen(),
+        '/main': (context) => const MainScreen(), // Add this if not present
+        // '/stats': ... <-- REMOVE any '/stats' route
       },
     );
   }
