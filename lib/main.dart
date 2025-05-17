@@ -11,7 +11,6 @@ import 'models/tutor.dart';
 import 'data/mock_data.dart';
 import 'screens/home/main_screen.dart'; // Import MainScreen
 import 'screens/cart/hivecart_screen.dart'; // Import HiveCartScreen
-import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 
 void main() {
   runApp(SkillHiveApp());

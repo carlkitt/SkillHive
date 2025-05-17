@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 class CategorySection extends StatelessWidget {
-  const CategorySection({super.key});
+  final VoidCallback? onCategoryTap;
+  const CategorySection({Key? key, this.onCategoryTap}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final List<VoidCallback> categoryActions = [
-      () => print('Navigate to Programming & Development'),
-      () => print('Navigate to Creative & Design'),
-      () => print('Navigate to Productivity & Tools'),
-      () => print('Navigate to Career & Communication'),
+      () => onCategoryTap?.call(),
+      () => onCategoryTap?.call(),
+      () => onCategoryTap?.call(),
+      () => onCategoryTap?.call(),
     ];
 
     final List<Map<String, dynamic>> tutors = [

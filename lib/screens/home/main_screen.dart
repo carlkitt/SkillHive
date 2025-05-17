@@ -8,6 +8,7 @@ import '/widgets/common/app_bottom_nav.dart';
 import '/screens/profile/profile_screen.dart'; // Import AppBottomNav
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
+import '/screens/category/category_screen.dart'; // Add this import
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -47,7 +48,16 @@ class _MainScreenState extends State<MainScreen> {
                       );
                     },
                   ), // ✅ Reusable header with search navigation
-                  const CategorySection(),
+                  CategorySection(
+                    onCategoryTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CategoryScreen(),
+                        ),
+                      );
+                    },
+                  ),
                   const SkillsSection(),
                 ],
               ),
