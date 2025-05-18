@@ -4,6 +4,7 @@ import '/widgets/common/app_bottom_nav.dart';
 import '/widgets/home/search_results.dart';
 import '/widgets/home/search_suggestions.dart';
 import 'package:skillhive/data/search_mock_data.dart'; // <-- Add this import
+import 'package:skillhive/screens/cart/hivecart_screen.dart'; // <-- Add this import
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({Key? key}) : super(key: key);
@@ -83,6 +84,9 @@ class _SearchScreenState extends State<SearchScreen> {
                   AppHeader(
                     searchController: _searchController,
                     isSearchScreen: true, // Writable search bar
+                    onCartTap: () {
+                      Navigator.pushNamed(context, '/hivecart');
+                    },
                   ),
                   SearchSuggestions(
                     suggestions: _suggestions,

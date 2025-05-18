@@ -657,7 +657,8 @@ class TutorSessionScreen extends StatelessWidget {
         ],
       ),
       bottomNavigationBar: Container(
-        height: 60,
+        height: 60, // Restore to original height
+        // Remove margin to eliminate white space under the bar
         decoration: const BoxDecoration(
           color: Colors.white,
           border: Border(top: BorderSide(color: Colors.black12, width: 1)),

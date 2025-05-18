@@ -8,6 +8,11 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final level = learnerProfile.level;
+    final exp = learnerProfile.exp;
+    final expMax = learnerProfile.expMax;
+    final points = learnerProfile.points;
+
     return Scaffold(
       backgroundColor: Colors.grey[200],
       appBar: AppBar(
@@ -107,6 +112,54 @@ class ProfileScreen extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ),
+                    // --- Add learner level, exp bar, and points ---
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Text(
+                          'Level $level',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '$exp/$expMax EXP',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: 120,
+                      child: LinearProgressIndicator(
+                        value: exp / expMax,
+                        backgroundColor: Colors.white24,
+                        color: Colors.yellow[700],
+                        minHeight: 8,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.hive, color: Colors.yellow, size: 20),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$points Points',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                    // --- End learner info additions ---
                   ],
                 ),
               ],

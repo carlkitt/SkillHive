@@ -3,16 +3,18 @@ import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 
 class AppHeader extends StatelessWidget {
   final TextEditingController? searchController;
+  final bool isSearchScreen;
+  final VoidCallback? onCartTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onSearchSubmitted;
-  final bool isSearchScreen; // Flag to determine if it's on the SearchScreen
 
   const AppHeader({
     Key? key,
     this.searchController,
+    this.isSearchScreen = false,
+    this.onCartTap,
     this.onSearchTap,
     this.onSearchSubmitted,
-    this.isSearchScreen = false, // Default to false
   }) : super(key: key);
 
   @override
@@ -42,7 +44,9 @@ class AppHeader extends StatelessWidget {
                 ),
                 child: CircleAvatar(
                   radius: 24,
-                  backgroundImage: AssetImage(learnerProfilePicture), // <-- Use centralized profile picture
+                  backgroundImage: AssetImage(
+                    learnerProfilePicture,
+                  ), // <-- Use centralized profile picture
                   backgroundColor: Colors.yellow,
                   // Optionally, fallback to icon if image is not available
                   // child: Icon(Icons.person, size: 28, color: Colors.black),
@@ -62,13 +66,8 @@ class AppHeader extends StatelessWidget {
 
           // Shop Icon
           IconButton(
-            icon: const Icon(Icons.shopping_cart, color: Colors.black),
-            onPressed: () {
-              Navigator.pushNamed(
-                context,
-                '/shop',
-              ); // Navigate to the correct route
-            },
+            icon: const Icon(Icons.shopping_cart),
+            onPressed: onCartTap ?? () {}, // <-- Use onCartTap if provided
           ),
 
           // Search Bar
@@ -135,7 +134,7 @@ class AppHeader extends StatelessWidget {
                 hintText: 'Search...',
                 border: InputBorder.none,
               ),
-              onSubmitted: (value) {
+              onSubmitted: (_) {
                 if (onSearchSubmitted != null) {
                   onSearchSubmitted!();
                 }
