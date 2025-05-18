@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '/screens/shop/shop_screen.dart'; // Import ShopScreen
 import '/widgets/app_bottom_nav.dart'; // Import AppBottomNav
 import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
+import 'package:skillhive/screens/messenger/_messenger_screen.dart'; // <-- Add this import
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -25,7 +26,7 @@ class ProfileScreen extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.message),
               onPressed: () {
-                // Handle message icon tap
+                Navigator.pushNamed(context, '/messenger');
               },
             ),
             IconButton(
@@ -36,8 +37,33 @@ class ProfileScreen extends StatelessWidget {
             ),
             IconButton(
               icon: const Icon(Icons.settings),
-              onPressed: () {
-                // Handle settings icon tap
+              onPressed: () async {
+                final selected = await showMenu<String>(
+                  context: context,
+                  position: const RelativeRect.fromLTRB(1000, 80, 16, 0),
+                  items: [
+                    const PopupMenuItem<String>(
+                      value: 'edit_profile',
+                      child: Text('Edit Profile'),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'settings',
+                      child: Text('Settings'),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'logout',
+                      child: Text('Logout'),
+                    ),
+                  ],
+                );
+                // Handle menu selection
+                if (selected == 'edit_profile') {
+                  // Navigate to edit profile screen or show dialog
+                } else if (selected == 'settings') {
+                  // Navigate to settings screen or show dialog
+                } else if (selected == 'logout') {
+                  // Handle logout logic
+                }
               },
             ),
             IconButton(
