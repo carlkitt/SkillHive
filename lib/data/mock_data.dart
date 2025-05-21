@@ -2,8 +2,6 @@ import '../models/session_info.dart';
 import '../models/feedback.dart';
 import '../models/tutor.dart';
 
-// ...existing code...
-
 final mockSessionInfo = SessionInfo(
   price: '₱100',
   title: 'Graphic Design (Canva, Photoshop)',
@@ -38,3 +36,9 @@ final mockTutor = Tutor(
   totalSessions: 8,
   chatResponse: '80%',
 );
+
+final mockStudentDb = {'20231234': 'Juan Dela Cruz', '20239876': 'Maria Clara'};
+
+final mockUsedUsernames = {'juanbee', 'mariabee'};
+
+// Add other mock data as needed for your app.

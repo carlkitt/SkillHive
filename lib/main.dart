@@ -12,6 +12,7 @@ import 'data/mock_data.dart';
 import 'screens/home/main_screen.dart';
 import 'screens/cart/hivecart_screen.dart';
 import 'screens/messenger/_messenger_screen.dart';
+import 'screens/register/register_screen.dart';
 
 void main() {
   runApp(SkillHiveApp());
@@ -46,6 +47,7 @@ class SkillHiveApp extends StatelessWidget {
         '/main': (context) => const MainScreen(),
         '/hivecart': (context) => HiveCartScreen(),
         '/messenger': (context) => const MessengerScreen(),
+        '/register': (context) => const RegisterScreen(),
       },
     );
   }

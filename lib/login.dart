@@ -113,11 +113,12 @@ class LoginScreen extends StatelessWidget {
                   Container(
                     width: 300,
                     child: ElevatedButton(
-                      onPressed: () {},
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/register');
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Color(0xFFE6A803),
                         elevation: 2,
-
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30),
                         ),
