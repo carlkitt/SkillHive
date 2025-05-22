@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/widgets/app_bottom_nav.dart';
+import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
+import 'package:skillhive/data/mock_missions.dart'; // Add this import
 
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({Key? key}) : super(key: key);
@@ -512,6 +514,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   ),
                 ),
               ),
+            ),
+            // Add the floating mission widget
+            FloatingMission(
+              dailyMissions: mockDailyMissions,
+              weeklyMissions: mockWeeklyMissions,
             ),
           ],
         ),

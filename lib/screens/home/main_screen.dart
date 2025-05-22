@@ -9,6 +9,8 @@ import '/screens/profile/profile_screen.dart'; // Import AppBottomNav
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
 import '/screens/category/category_screen.dart'; // Add this import
+import 'package:skillhive/widgets/floating_mission.dart'; // <-- Add this import
+import 'package:skillhive/data/mock_missions.dart'; // <-- Add this import
 
 class MainScreen extends StatefulWidget {
   const MainScreen({Key? key}) : super(key: key);
@@ -30,40 +32,49 @@ class _MainScreenState extends State<MainScreen> {
         },
       ),
 
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Center(
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppHeader(
-                    onSearchTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const SearchScreen(),
-                        ),
-                      );
-                    },
-                  ), // ✅ Reusable header with search navigation
-                  CategorySection(
-                    onCategoryTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => CategoryScreen(),
-                        ),
-                      );
-                    },
+      body: Stack(
+        children: [
+          SafeArea(
+            child: SingleChildScrollView(
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppHeader(
+                        onSearchTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SearchScreen(),
+                            ),
+                          );
+                        },
+                      ), // ✅ Reusable header with search navigation
+                      CategorySection(
+                        onCategoryTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CategoryScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const SkillsSection(),
+                    ],
                   ),
-                  const SkillsSection(),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+          // Add the floating mission widget
+          FloatingMission(
+            dailyMissions: mockDailyMissions,
+            weeklyMissions: mockWeeklyMissions,
+          ),
+        ],
       ),
     );
   }
