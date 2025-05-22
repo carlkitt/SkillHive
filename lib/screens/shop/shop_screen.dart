@@ -3,7 +3,6 @@ import 'widgets/user_profile_section.dart';
 import 'widgets/section_title.dart';
 import 'widgets/horizontal_list.dart';
 import 'widgets/shop_item.dart';
-import 'widgets/item_tap_handler.dart';
 import '../../data/shop_mock_data.dart'; // <-- Add this import
 import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 

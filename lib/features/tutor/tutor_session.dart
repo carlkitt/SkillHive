@@ -5,6 +5,7 @@ import '../../../models/feedback.dart';
 import '../../../models/session_info.dart';
 import '../../../models/available_time.dart';
 import 'widgets/available_time_card.dart';
+import '../../screens/cart/book_session_sheet.dart'; // <-- Add this import
 
 class TutorSessionScreen extends StatelessWidget {
   final SessionInfo sessionInfo;
@@ -135,160 +136,6 @@ class TutorSessionScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  void _showBookSessionSheet(BuildContext context) {
-    // Sample available times, replace with backend data as needed
-    final List<AvailableTime> availableTimes = [
-      AvailableTime(
-        day: 'Tue',
-        time: '09:00 AM - 10:00 AM',
-        booked: 4,
-        capacity: 4,
-        ongoing: true,
-      ),
-      AvailableTime(
-        day: 'Fri',
-        time: '6:00 PM - 7:00 PM',
-        booked: 1,
-        capacity: 4,
-        ongoing: false,
-      ),
-      AvailableTime(
-        day: 'Thur',
-        time: '9:00 AM - 10:00 AM',
-        booked: 0,
-        capacity: 4,
-        ongoing: false,
-      ),
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: MediaQuery.of(context).viewInsets,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Top Row: Image, Divider, Info
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[300],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.image,
-                        size: 36,
-                        color: Colors.black54,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Container(width: 1, height: 60, color: Colors.grey[400]),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            sessionInfo.title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            maxLines: 1,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            tutor.fullname,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            sessionInfo.price,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: Colors.black87,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Divider(),
-                const SizedBox(height: 4),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    "Available Time",
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final slot in availableTimes)
-                      AvailableTimeCard(
-                        slot: slot,
-                        onTap: () {
-                          // TODO: Handle booking selection
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.yellow[700],
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        textStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                      onPressed: () {
-                        // TODO: Book action
-                      },
-                      child: const Text("Book"),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -658,8 +505,7 @@ class TutorSessionScreen extends StatelessWidget {
         ],
       ),
       bottomNavigationBar: Container(
-        height: 60, // Restore to original height
-        // Remove margin to eliminate white space under the bar
+        height: 60,
         decoration: const BoxDecoration(
           color: Colors.white,
           border: Border(top: BorderSide(color: Colors.black12, width: 1)),
@@ -765,7 +611,13 @@ class TutorSessionScreen extends StatelessWidget {
               flex: 2,
               child: InkWell(
                 onTap: () {
-                  _showBookSessionSheet(context);
+                  // Use the shared booking sheet
+                  showBookSessionSheet(context, {
+                    'sessionName': sessionInfo.title,
+                    'tutorName': tutor.fullname,
+                    'price': sessionInfo.price,
+                    'image': '', // Provide image URL if available
+                  });
                 },
                 child: Container(
                   color: Colors.orange[700],

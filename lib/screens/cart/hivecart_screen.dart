@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/mock_cart_sessions.dart'; // Import the mock data
+import 'book_session_sheet.dart'; // <-- Add this import
 
 class HiveCartScreen extends StatefulWidget {
   @override
@@ -109,6 +110,11 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                       selected.removeAt(index);
                     });
                   },
+                  onBook:
+                      () => showBookSessionSheet(
+                        context,
+                        session,
+                      ), // Use shared sheet
                 );
               },
             ),
@@ -189,6 +195,7 @@ class CartSessionCard extends StatelessWidget {
   final bool selected;
   final ValueChanged<bool> onSelected;
   final VoidCallback onDelete;
+  final VoidCallback? onBook;
 
   const CartSessionCard({
     Key? key,
@@ -197,6 +204,7 @@ class CartSessionCard extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.onDelete,
+    this.onBook,
   }) : super(key: key);
 
   @override
@@ -374,170 +382,7 @@ class CartSessionCard extends StatelessWidget {
                               ),
                               minimumSize: Size(0, 28),
                             ),
-                            onPressed: () {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(18),
-                                  ),
-                                ),
-                                builder: (context) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 16,
-                                      right: 16,
-                                      top: 16,
-                                      bottom: 24,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Container(
-                                              width: 60,
-                                              height: 60,
-                                              decoration: BoxDecoration(
-                                                border: Border.all(
-                                                  color: Colors.black,
-                                                  width: 2,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                color: Colors.white,
-                                              ),
-                                              child:
-                                                  session['image'] != null
-                                                      ? ClipRRect(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              6,
-                                                            ),
-                                                        child: Image.network(
-                                                          session['image'],
-                                                          fit: BoxFit.cover,
-                                                        ),
-                                                      )
-                                                      : Icon(
-                                                        Icons.image,
-                                                        size: 40,
-                                                        color: Colors.grey,
-                                                      ),
-                                            ),
-                                            SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    session['sessionName'],
-                                                    style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 18,
-                                                    ),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                  SizedBox(height: 2),
-                                                  Text(
-                                                    session['tutorName'],
-                                                    style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      fontSize: 15,
-                                                    ),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                  SizedBox(height: 2),
-                                                  Text(
-                                                    '₱${session['price']}',
-                                                    style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 16,
-                                                      color: Colors.black,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(height: 12),
-                                        Divider(thickness: 1),
-                                        SizedBox(height: 4),
-                                        Text(
-                                          'Available Time',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                        SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
-                                          children: [
-                                            _timeChip(
-                                              'Mon, 11:40 AM - 12:40(2)',
-                                            ),
-                                            _timeChip(
-                                              'Tue, 09:00 AM - 10:00 AM (4)',
-                                            ),
-                                            _timeChip('Fri, 6:00 PM - 7:00 PM'),
-                                            _timeChip(
-                                              'Thur, 9:00 AM - 10:00 AM',
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(height: 18),
-                                        Divider(thickness: 1),
-                                        SizedBox(height: 8),
-                                        SizedBox(
-                                          width: double.infinity,
-                                          child: ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: Colors.amber,
-                                              foregroundColor: Colors.black,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                              padding: EdgeInsets.symmetric(
-                                                vertical: 10,
-                                              ),
-                                            ),
-                                            onPressed: () {
-                                              Navigator.of(context).pop();
-                                              // Add booking logic here if needed
-                                            },
-                                            child: Text(
-                                              'Book',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 22,
-                                                letterSpacing: 2,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              );
-                            },
+                            onPressed: onBook ?? () {},
                             child: Text('Book', style: TextStyle(fontSize: 13)),
                           ),
                         ),
