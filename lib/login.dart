@@ -35,13 +35,18 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (context) => MainScreen()),
       );
     } else {
-      // Show error
+      // Show error from backend (after login clicked)
+      String errorMsg = 'Login failed.';
+      try {
+        final data = jsonDecode(response.body);
+        errorMsg = data['error'] ?? data['message'] ?? errorMsg;
+      } catch (_) {}
       showDialog(
         context: context,
         builder:
             (context) => AlertDialog(
               title: Text('Login Failed'),
-              content: Text('Invalid username or password.'),
+              content: Text(errorMsg),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
