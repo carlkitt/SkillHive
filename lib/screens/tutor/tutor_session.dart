@@ -23,7 +23,8 @@ class TutorSessionScreen extends StatelessWidget {
   }) : super(key: key);
 
   Widget _buildBackIcon(BuildContext context) {
-    return SafeArea(
+    return Padding(
+      padding: const EdgeInsets.only(left: 4.0, top: 4.0, bottom: 4.0),
       child: IconButton(
         icon: const Icon(Icons.arrow_back, color: Colors.black, size: 28),
         onPressed: () => Navigator.of(context).pop(),
@@ -147,7 +148,7 @@ class TutorSessionScreen extends StatelessWidget {
         children: [
           Container(
             color: Colors.yellow[700],
-            height: 60,
+            height: 80, // Increased height for better visibility
             child: Stack(
               children: [
                 Align(
@@ -187,6 +188,18 @@ class TutorSessionScreen extends StatelessWidget {
                               style: const TextStyle(
                                 fontWeight: FontWeight.w500,
                                 fontSize: 15,
+                              ),
+                            ),
+                            // Add available days below session name
+                            const SizedBox(height: 4),
+                            Text(
+                              tutor.availableDays.join(
+                                ', ',
+                              ), // e.g. "M, T, W, TH, F, SAT, SUN"
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.black54,
+                                fontStyle: FontStyle.italic,
                               ),
                             ),
                           ],
@@ -613,7 +626,8 @@ class TutorSessionScreen extends StatelessWidget {
                   showBookSessionSheet(context, {
                     'sessionName': sessionInfo.title,
                     'tutorName': tutor.fullname,
-                    'price': sessionInfo.price,
+                    // Remove extra peso sign if sessionInfo.price already includes it
+                    'price': sessionInfo.price.replaceFirst('₱', ''),
                     'image':
                         tutor.profileUrl.isNotEmpty
                             ? tutor.profileUrl
@@ -635,8 +649,9 @@ class TutorSessionScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
+                      // Show the actual session price here
                       Text(
-                        requestSessionPrice,
+                        sessionInfo.price,
                         style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,

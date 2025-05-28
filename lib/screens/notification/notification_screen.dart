@@ -18,18 +18,25 @@ class NotificationScreen extends StatelessWidget {
               children: [
                 Container(
                   color: Colors.yellow[700],
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       const Text(
                         'Notifications',
                         style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.bold),
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const Spacer(),
                       IconButton(
-                        icon: const Icon(Icons.shopping_cart, color: Colors.black),
+                        icon: const Icon(
+                          Icons.shopping_cart,
+                          color: Colors.black,
+                        ),
                         onPressed: () {
                           Navigator.pushNamed(context, '/shop');
                         },
@@ -48,7 +55,8 @@ class NotificationScreen extends StatelessWidget {
                   child: ListView.separated(
                     padding: EdgeInsets.zero,
                     itemCount:
-                        notificationsMockData.length, // <-- Use imported mock data
+                        notificationsMockData
+                            .length, // <-- Use imported mock data
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final notif =
@@ -121,11 +129,24 @@ class NotificationScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 1,
-        onTap: (index) {
-          // Navigation handled by AppBottomNav
-        },
+      bottomNavigationBar: Theme(
+        data: Theme.of(context).copyWith(
+          canvasColor: Colors.white, // Background color of the nav bar
+        ),
+        child: AppBottomNav(
+          currentIndex: 1,
+          onTap: (index) {
+            if (index == 0) {
+              Navigator.pushReplacementNamed(context, '/main');
+            } else if (index == 1) {
+              // Already on Notifications
+            } else if (index == 2) {
+              Navigator.pushReplacementNamed(context, '/leaderboard');
+            } else if (index == 3) {
+              Navigator.pushReplacementNamed(context, '/profile');
+            }
+          },
+        ),
       ),
     );
   }

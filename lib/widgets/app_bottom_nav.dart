@@ -16,17 +16,27 @@ class AppBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BottomNavigationBar(
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+      items: [
         BottomNavigationBarItem(
+          icon: Image.asset(
+            'assets/images/skillhive_logo.png',
+            width: 28,
+            height: 28,
+          ),
+          label: 'Home',
+        ),
+        const BottomNavigationBarItem(
           icon: Icon(Icons.notifications),
           label: 'Notifications',
         ),
-        BottomNavigationBarItem(
+        const BottomNavigationBarItem(
           icon: Icon(Icons.bar_chart),
           label: 'Leaderboard',
         ),
-        BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.person),
+          label: 'Profile',
+        ),
       ],
       currentIndex: currentIndex,
       selectedItemColor: Colors.grey, // Set active icon color to grey

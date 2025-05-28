@@ -6,6 +6,8 @@ class Tutor {
   final double totalRating;
   final int totalSessions;
   final String chatResponse;
+  final List<String>
+  availableDays; // e.g. ['M', 'T', 'W', 'TH', 'F', 'SAT', 'SUN']
 
   Tutor({
     required this.profileUrl,
@@ -15,5 +17,6 @@ class Tutor {
     required this.totalRating,
     required this.totalSessions,
     required this.chatResponse,
+    required this.availableDays,
   });
 }

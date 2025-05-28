@@ -51,6 +51,8 @@ class _MainScreenState extends State<MainScreen> {
                             ),
                           );
                         },
+                        // If AppHeader has a showCartIcon or similar parameter, set it to false:
+                        // showCartIcon: false,
                       ), // ✅ Reusable header with search navigation
                       CategorySection(
                         onCategoryTap: () {

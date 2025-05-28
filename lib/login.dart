@@ -18,7 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final response = await http.post(
       Uri.parse(
-        'http://192.168.31.224:3000/api/login', // <-- update to match backend IP
+        'http://192.168.127.61:3000/api/login', // <-- update to match backend IP
       ),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'username': username, 'password': password}),

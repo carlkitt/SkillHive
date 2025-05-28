@@ -64,12 +64,6 @@ class AppHeader extends StatelessWidget {
             ],
           ),
 
-          // Shop Icon
-          IconButton(
-            icon: const Icon(Icons.shopping_cart),
-            onPressed: onCartTap ?? () {}, // <-- Use onCartTap if provided
-          ),
-
           // Search Bar
           Expanded(
             child:

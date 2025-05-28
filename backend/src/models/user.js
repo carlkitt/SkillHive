@@ -1,4 +1,8 @@
 // Example user (in production, use a database)
+//connect db
+// query - execute
+// load the response to users
+
 const users = [
   {
     id: 1,

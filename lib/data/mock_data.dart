@@ -35,6 +35,7 @@ final mockTutor = Tutor(
   totalRating: 4.4,
   totalSessions: 8,
   chatResponse: '80%',
+  availableDays: ['T', 'TH', 'F'], // <-- Added field
 );
 
 final mockStudentDb = {'20231234': 'Juan Dela Cruz', '20239876': 'Maria Clara'};
