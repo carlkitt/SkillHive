@@ -9,6 +9,7 @@ const cors = require('cors');
 // =======================
 const authRoutes = require('./routes/auth');
 const protectedRoutes = require('./routes/protected');
+//const availableTimeRoutes = require('./availableTimeRoutes');
 
 // =======================
 // App Setup
@@ -22,8 +23,9 @@ app.use(express.json());
 // =======================
 app.use('/api', authRoutes);
 app.use('/api', protectedRoutes);
+//app.use('/api', availableTimeRoutes);
 
 // =======================
 // Server Start
 // =======================
-app.listen(3000, () => console.log('Backend running on http://192.168.127.61:3000'));
+app.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
