@@ -5,6 +5,7 @@ import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
 import 'package:skillhive/screens/messenger/_messenger_screen.dart'; // <-- Add this import
 import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
+import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add this import
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -120,7 +121,8 @@ class ProfileScreen extends StatelessWidget {
                           right: 5,
                           child: CircleAvatar(
                             radius: 8,
-                            backgroundColor: Colors.green, // Active status color
+                            backgroundColor:
+                                Colors.green, // Active status color
                             child: const Icon(
                               Icons.circle,
                               size: 8,
@@ -177,7 +179,11 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            const Icon(Icons.hive, color: Colors.yellow, size: 20),
+                            const Icon(
+                              Icons.hive,
+                              color: Colors.yellow,
+                              size: 20,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               '$points Points',
@@ -198,7 +204,12 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 16),
               GestureDetector(
                 onTap: () {
-                  // Handle card tap
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const TutorVideoCallScreen(),
+                    ),
+                  );
                 },
                 child: Card(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -208,7 +219,10 @@ class ProfileScreen extends StatelessWidget {
                       children: const [
                         Icon(Icons.phone, color: Colors.black),
                         SizedBox(width: 16),
-                        Text('Chat with SkillHive', style: TextStyle(fontSize: 16)),
+                        Text(
+                          'Chat with SkillHive',
+                          style: TextStyle(fontSize: 16),
+                        ),
                       ],
                     ),
                   ),
