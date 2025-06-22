@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/interpolator-v21/mtrl_linear_out_slow_in.xml",
+        "source": "com.jitsi_meet_wrapper-material-1.1.0-15:/interpolator-v21/mtrl_linear_out_slow_in.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/interpolator-v21/mtrl_fast_out_linear_in.xml",
+        "source": "com.jitsi_meet_wrapper-material-1.1.0-15:/interpolator-v21/mtrl_fast_out_linear_in.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/interpolator-v21/mtrl_fast_out_slow_in.xml",
+        "source": "com.jitsi_meet_wrapper-material-1.1.0-15:/interpolator-v21/mtrl_fast_out_slow_in.xml"
+    }
+]

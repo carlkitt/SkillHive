@@ -1,0 +1,110 @@
+[
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_2c.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_2c.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_search_pink.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_search_pink.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_search_black.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_search_black.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_1b.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_1b.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_caption_on.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_caption_on.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_3a.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_3a.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_info_toolbar.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_info_toolbar.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_search_white.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_search_white.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_gif.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_gif.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_1a.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_1a.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_no_sound.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_no_sound.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_back.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_back.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_back_white.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_back_white.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_clips.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_clips.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_2b.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_2b.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_text_pink.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_text_pink.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_3c.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_3c.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_emoji.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_emoji.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_1c.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_1c.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_text.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_text.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_3b.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_3b.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_verified_user.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_verified_user.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_loader_2a.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_loader_2a.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_sound.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_sound.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_caption_off.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_caption_off.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_ic_text_white.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_ic_text_white.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/drawable-anydpi-v24/gph_video_player_controls_background.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/drawable-anydpi-v24/gph_video_player_controls_background.xml"
+    }
+]

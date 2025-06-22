@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '/screens/home/main_screen.dart'; // Import MainScreen
-import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
+//import '/screens/home/main_screen.dart'; // Import MainScreen
+//import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
 
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;

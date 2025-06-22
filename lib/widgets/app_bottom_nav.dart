@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '/screens/home/main_screen.dart'; // Import MainScreen
-import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
-import '/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
+//import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
+//import '/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
 
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;

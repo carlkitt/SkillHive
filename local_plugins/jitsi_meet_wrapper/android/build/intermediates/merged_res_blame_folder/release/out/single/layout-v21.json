@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v21/notification_template_custom_big.xml",
+        "source": "com.jitsi_meet_wrapper-core-1.7.0-2:/layout-v21/notification_template_custom_big.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v21/gph_video_player_view.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-ui-2.1.16-32:/layout-v21/gph_video_player_view.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v21/notification_template_icon_group.xml",
+        "source": "com.jitsi_meet_wrapper-core-1.7.0-2:/layout-v21/notification_template_icon_group.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v21/notification_action_tombstone.xml",
+        "source": "com.jitsi_meet_wrapper-core-1.7.0-2:/layout-v21/notification_action_tombstone.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v21/notification_action.xml",
+        "source": "com.jitsi_meet_wrapper-core-1.7.0-2:/layout-v21/notification_action.xml"
+    }
+]

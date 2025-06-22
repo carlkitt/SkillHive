@@ -1,0 +1,37 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.jitsi_meet_wrapper" >
+4
+5    <uses-sdk
+6        android:minSdkVersion="24"
+6-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml
+7        android:targetSdkVersion="24" />
+7-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml
+8
+9    <application>
+9-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:2:5-15:19
+10
+11        <!-- launchMode="singleTask" is required, because the Jitsi Activity should launch in a new task so that the flutter activity is still usable; See also https://developer.android.com/develop/ui/views/picture-in-picture#single_playback -->
+12        <!-- autoRemoveFromRecents="true" is required, because otherwise the new task of the JitsiMeetWrapperActivity will not close on hang up -->
+13        <activity
+13-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:5:9-14:20
+14            android:name="dev.saibotma.jitsi_meet_wrapper.JitsiMeetWrapperActivity"
+14-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:6:13-84
+15            android:autoRemoveFromRecents="true"
+15-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:13:13-49
+16            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+16-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:7:13-122
+17            android:launchMode="singleTask"
+17-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:8:13-44
+18            android:resizeableActivity="true"
+18-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:10:13-46
+19            android:supportsPictureInPicture="true"
+19-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:11:13-52
+20            android:theme="@style/JitsiMeetActivityStyle"
+20-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:9:13-58
+21            android:windowSoftInputMode="adjustResize" >
+21-->C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\AndroidManifest.xml:12:13-55
+22        </activity>
+23    </application>
+24
+25</manifest>

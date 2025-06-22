@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v23/exo_styled_player_control_ffwd_button.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-exoplayer-ui-2.17.1-0:/layout-v23/exo_styled_player_control_ffwd_button.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/layout-v23/exo_styled_player_control_rewind_button.xml",
+        "source": "com.jitsi_meet_wrapper-jetified-exoplayer-ui-2.17.1-0:/layout-v23/exo_styled_player_control_rewind_button.xml"
+    }
+]

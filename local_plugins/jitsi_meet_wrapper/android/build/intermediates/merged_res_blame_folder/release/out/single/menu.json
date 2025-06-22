@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/menu/example_menu.xml",
+        "source": "com.jitsi_meet_wrapper-core-1.7.0-2:/menu/example_menu.xml"
+    },
+    {
+        "merged": "com.jitsi_meet_wrapper-merged_res-43:/menu/example_menu2.xml",
+        "source": "com.jitsi_meet_wrapper-core-1.7.0-2:/menu/example_menu2.xml"
+    }
+]

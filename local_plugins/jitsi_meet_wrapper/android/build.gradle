@@ -9,7 +9,7 @@ buildscript {
     }
 
     dependencies {
-        classpath 'com.android.tools.build:gradle:4.1.0'
+        classpath 'com.android.tools.build:gradle:7.3.0'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
     }
 }
@@ -60,4 +60,8 @@ dependencies {
     // From: https://github.com/jitsi/jitsi-maven-repository/tree/master/releases/org/jitsi/react/jitsi-meet-sdk
     // Changelog: https://github.com/jitsi/jitsi-meet-release-notes/blob/master/CHANGELOG-MOBILE-SDKS.md
     implementation ('org.jitsi.react:jitsi-meet-sdk:8.1.2') { transitive = true }
+}
+
+if (rootProject.hasProperty('flutterRoot')) {
+    apply from: "${rootProject.ext.flutterRoot}/packages/flutter_tools/gradle/flutter.gradle"
 }
