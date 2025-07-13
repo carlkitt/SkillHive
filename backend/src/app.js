@@ -5,6 +5,22 @@ const express = require('express');
 const cors = require('cors');
 
 // =======================
+// Environment Variables
+// =======================
+require('dotenv').config();
+
+// =======================
+// MySQL Pool Setup
+// =======================
+const { createPool } = require('./utils/mysqlQuery');
+const pool = createPool({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME
+});
+
+// =======================
 // Imports (local modules)
 // =======================
 const authRoutes = require('./routes/auth');

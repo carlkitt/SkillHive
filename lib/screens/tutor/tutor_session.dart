@@ -5,19 +5,20 @@ import 'package:skillhive/models/session_info.dart';
 import 'package:skillhive/models/available_time.dart';
 import 'package:skillhive/widgets/tutor/available_time_card.dart';
 import '../cart/book_session_sheet.dart';
+import 'package:skillhive/screens/tutor/screen_reviews.dart';
 
 class TutorSessionScreen extends StatelessWidget {
-  final SessionInfo sessionInfo;
-  final List<FeedbackModel> feedbacks;
-  final Tutor tutor;
+  final SessionInfo? sessionInfo;
+  final List<FeedbackModel>? feedbacks;
+  final Tutor? tutor;
   final String reviewsTitle;
   final String requestSessionPrice;
 
   const TutorSessionScreen({
     Key? key,
-    required this.sessionInfo,
-    required this.feedbacks,
-    required this.tutor,
+    this.sessionInfo,
+    this.feedbacks,
+    this.tutor,
     this.reviewsTitle = "Other Session Reviews of Forager Bee",
     this.requestSessionPrice = '₱50',
   }) : super(key: key);
@@ -141,6 +142,11 @@ class TutorSessionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tutor == null || feedbacks == null || sessionInfo == null) {
+      return Scaffold(
+        body: Center(child: Text('Missing data for tutor/session/reviews')),
+      );
+    }
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
@@ -148,7 +154,7 @@ class TutorSessionScreen extends StatelessWidget {
         children: [
           Container(
             color: Colors.yellow[700],
-            height: 80, // Increased height for better visibility
+            height: 80,
             child: Stack(
               children: [
                 Align(
@@ -164,7 +170,6 @@ class TutorSessionScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildSkillImage(),
-                  // Session Info
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -176,7 +181,7 @@ class TutorSessionScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              sessionInfo.price,
+                              sessionInfo!.price,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 18,
@@ -184,18 +189,15 @@ class TutorSessionScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              sessionInfo.title,
+                              sessionInfo!.title,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w500,
                                 fontSize: 15,
                               ),
                             ),
-                            // Add available days below session name
                             const SizedBox(height: 4),
                             Text(
-                              tutor.availableDays.join(
-                                ', ',
-                              ), // e.g. "M, T, W, TH, F, SAT, SUN"
+                              tutor!.availableDays.join(', '),
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: Colors.black54,
@@ -209,7 +211,7 @@ class TutorSessionScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              sessionInfo.successfulSessions.toString(),
+                              sessionInfo!.successfulSessions.toString(),
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 18,
@@ -230,7 +232,6 @@ class TutorSessionScreen extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
-                  // Rating Section
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -239,7 +240,7 @@ class TutorSessionScreen extends StatelessWidget {
                     child: Row(
                       children: [
                         Text(
-                          sessionInfo.rating.toString(),
+                          sessionInfo!.rating.toString(),
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
@@ -252,7 +253,7 @@ class TutorSessionScreen extends StatelessWidget {
                             (index) => Icon(
                               Icons.hive,
                               color:
-                                  index < sessionInfo.rating.floor()
+                                  index < sessionInfo!.rating.floor()
                                       ? Colors.amber
                                       : Colors.grey[300],
                               size: 20,
@@ -261,14 +262,12 @@ class TutorSessionScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Session Ratings (${sessionInfo.ratingCount})',
+                          'Session Ratings (${sessionInfo!.ratingCount})',
                           style: const TextStyle(fontSize: 15),
                         ),
                         const Spacer(),
                         GestureDetector(
-                          onTap: () {
-                            // Navigate to all feedbacks/comments
-                          },
+                          onTap: () {},
                           child: Row(
                             children: const [
                               Text(
@@ -286,9 +285,12 @@ class TutorSessionScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  // Feedback Cards (from backend)
-                  for (final f in feedbacks) _buildFeedbackCard(f),
-                  // Reviews Divider
+                  for (final f in feedbacks!.where(
+                    (f) =>
+                        f.tutorId == tutor!.id &&
+                        f.sessionId == sessionInfo!.id,
+                  ))
+                    _buildFeedbackCard(f),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8.0),
                     child: Container(
@@ -313,14 +315,28 @@ class TutorSessionScreen extends StatelessWidget {
                               color: Colors.black87,
                             ),
                             onPressed: () {
-                              // TODO: Show all feedbacks/comments
+                              final tutorSessionReviews =
+                                  feedbacks!
+                                      .where(
+                                        (f) =>
+                                            f.tutorId == tutor!.id &&
+                                            f.sessionId == sessionInfo!.id,
+                                      )
+                                      .toList();
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder:
+                                      (context) => ScreenReviews(
+                                        reviews: tutorSessionReviews,
+                                      ),
+                                ),
+                              );
                             },
                           ),
                         ],
                       ),
                     ),
                   ),
-                  // Tutor Info Card
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12.0,
@@ -353,11 +369,11 @@ class TutorSessionScreen extends StatelessWidget {
                                     radius: 28,
                                     backgroundColor: Colors.grey,
                                     backgroundImage:
-                                        tutor.profileUrl.isNotEmpty
-                                            ? NetworkImage(tutor.profileUrl)
+                                        tutor!.profileUrl.isNotEmpty
+                                            ? NetworkImage(tutor!.profileUrl)
                                             : null,
                                     child:
-                                        tutor.profileUrl.isEmpty
+                                        tutor!.profileUrl.isEmpty
                                             ? const Icon(
                                               Icons.person,
                                               color: Colors.white,
@@ -366,7 +382,6 @@ class TutorSessionScreen extends StatelessWidget {
                                             : null,
                                   ),
                                 ),
-                                // Badge
                                 Positioned(
                                   bottom: 0,
                                   left: 0,
@@ -381,14 +396,12 @@ class TutorSessionScreen extends StatelessWidget {
                                     ),
                                     padding: const EdgeInsets.all(4),
                                     child: const Icon(
-                                      Icons
-                                          .verified, // or any badge icon you want
+                                      Icons.verified,
                                       color: Colors.black,
                                       size: 16,
                                     ),
                                   ),
                                 ),
-                                // Status
                                 Positioned(
                                   top: 0,
                                   right: 0,
@@ -402,7 +415,7 @@ class TutorSessionScreen extends StatelessWidget {
                                       vertical: 2,
                                     ),
                                     child: Text(
-                                      tutor.status,
+                                      tutor!.status,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 10,
@@ -419,7 +432,7 @@ class TutorSessionScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    tutor.fullname,
+                                    tutor!.fullname,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
@@ -428,7 +441,7 @@ class TutorSessionScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    tutor.course,
+                                    tutor!.course,
                                     style: const TextStyle(
                                       fontSize: 13,
                                       color: Colors.black87,
@@ -441,7 +454,7 @@ class TutorSessionScreen extends StatelessWidget {
                                         child: Column(
                                           children: [
                                             Text(
-                                              tutor.totalRating.toString(),
+                                              tutor!.totalRating.toString(),
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 15,
@@ -462,7 +475,7 @@ class TutorSessionScreen extends StatelessWidget {
                                         child: Column(
                                           children: [
                                             Text(
-                                              tutor.totalSessions.toString(),
+                                              tutor!.totalSessions.toString(),
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 15,
@@ -483,7 +496,7 @@ class TutorSessionScreen extends StatelessWidget {
                                         child: Column(
                                           children: [
                                             Text(
-                                              tutor.chatResponse,
+                                              tutor!.chatResponse,
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 15,
@@ -527,9 +540,7 @@ class TutorSessionScreen extends StatelessWidget {
             Expanded(
               flex: 1,
               child: InkWell(
-                onTap: () {
-                  // TODO: Start the Buzz action
-                },
+                onTap: () {},
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -574,9 +585,7 @@ class TutorSessionScreen extends StatelessWidget {
             Expanded(
               flex: 1,
               child: InkWell(
-                onTap: () {
-                  // TODO: Catch the Skill action
-                },
+                onTap: () {},
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -624,14 +633,11 @@ class TutorSessionScreen extends StatelessWidget {
               child: InkWell(
                 onTap: () {
                   showBookSessionSheet(context, {
-                    'sessionName': sessionInfo.title,
-                    'tutorName': tutor.fullname,
-                    // Remove extra peso sign if sessionInfo.price already includes it
-                    'price': sessionInfo.price.replaceFirst('₱', ''),
+                    'sessionName': sessionInfo!.title,
+                    'tutorName': tutor!.fullname,
+                    'price': sessionInfo!.price.replaceFirst('₱', ''),
                     'image':
-                        tutor.profileUrl.isNotEmpty
-                            ? tutor.profileUrl
-                            : null, // Use a valid image URL or null
+                        tutor!.profileUrl.isNotEmpty ? tutor!.profileUrl : null,
                   });
                 },
                 child: Container(
@@ -649,9 +655,8 @@ class TutorSessionScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      // Show the actual session price here
                       Text(
-                        sessionInfo.price,
+                        sessionInfo!.price,
                         style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,

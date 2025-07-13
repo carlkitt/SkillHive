@@ -37,6 +37,7 @@ dependencies: # The following adds the Cupertino icons font to your application.
   cupertino_icons: ^1.0.8
   jitsi_meet_wrapper:
     path: local_plugins/jitsi_meet_wrapper
+  intl: ^0.19.0
 
 dev_dependencies:
   flutter_test:

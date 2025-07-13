@@ -1,4 +1,5 @@
 class Tutor {
+  final String id;
   final String profileUrl;
   final String status;
   final String fullname;
@@ -10,6 +11,7 @@ class Tutor {
   availableDays; // e.g. ['M', 'T', 'W', 'TH', 'F', 'SAT', 'SUN']
 
   Tutor({
+    required this.id,
     required this.profileUrl,
     required this.status,
     required this.fullname,

@@ -1,46 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:skillhive/data/mock_data.dart';
 
 class SkillsSection extends StatelessWidget {
   const SkillsSection({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // Import mock data
+
     final List<Map<String, dynamic>> skills = [
       {
         'title': 'C++ Problem Solving',
         'price': '₱100',
         'tutor': 'Juan Deguzman',
+        'tutorId': 'tutor1',
+        'sessionId': 'session1',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap':
-            (BuildContext context) =>
-                Navigator.pushNamed(context, '/tutor_session'),
       },
       {
         'title': 'Java Fundamentals',
         'price': '₱100',
-        'tutor': 'Juan Deguzman',
+        'tutor': 'Miguel Santos', // Use mockTutor2's fullname
+        'tutorId': 'tutor2',
+        'sessionId': 'session2',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap':
-            (BuildContext context) =>
-                Navigator.pushNamed(context, '/tutor_session'),
       },
       {
         'title': 'SQL and Database Development',
         'price': '₱100',
         'tutor': 'Juan Deguzman',
+        'tutorId': 'tutor1',
+        'sessionId': 'session3',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap':
-            (BuildContext context) =>
-                Navigator.pushNamed(context, '/tutor_session'),
       },
       {
         'title': 'PHP Backend Development',
         'price': '₱100',
         'tutor': 'Juan Deguzman',
+        'tutorId': 'tutor1',
+        'sessionId': 'session4',
         'image': 'assets/images/mainpage_pictures/place_holder.png',
-        'onTap':
-            (BuildContext context) =>
-                Navigator.pushNamed(context, '/tutor_session'),
       },
     ];
 
@@ -72,7 +71,40 @@ class SkillsSection extends StatelessWidget {
                 skill['price']!,
                 skill['tutor']!,
                 skill['image']!,
-                () => skill['onTap'](context),
+                skill['tutorId']!,
+                skill['sessionId']!,
+                () {
+                  // Lookup Tutor and feedbacks by ID
+                  final tutorId = skill['tutorId'];
+                  final sessionId = skill['sessionId'];
+                  final tutors = [
+                    mockTutor,
+                    mockTutor2,
+                    mockTutor3,
+                    mockTutor4,
+                  ];
+                  final selectedTutor = tutors.firstWhere(
+                    (t) => t.id == tutorId,
+                    orElse: () => mockTutor,
+                  );
+                  final selectedFeedbacks =
+                      mockFeedbacks
+                          .where(
+                            (f) =>
+                                f.tutorId == tutorId &&
+                                f.sessionId == sessionId,
+                          )
+                          .toList();
+                  Navigator.pushNamed(
+                    context,
+                    '/tutor_session',
+                    arguments: {
+                      'tutor': selectedTutor,
+                      'sessionId': sessionId,
+                      'feedbacks': selectedFeedbacks,
+                    },
+                  );
+                },
               );
             },
           ),
@@ -87,6 +119,8 @@ class SkillsSection extends StatelessWidget {
     String price,
     String tutor,
     String image,
+    String tutorId,
+    String sessionId,
     VoidCallback onTap,
   ) {
     return Material(
