@@ -25,6 +25,7 @@ const pool = createPool({
 // =======================
 const authRoutes = require('./routes/auth');
 const protectedRoutes = require('./routes/protected');
+const shopRoutes = require('./routes/shop');
 //const availableTimeRoutes = require('./availableTimeRoutes');
 
 // =======================
@@ -39,6 +40,7 @@ app.use(express.json());
 // =======================
 app.use('/api', authRoutes);
 app.use('/api', protectedRoutes);
+app.use('/api/shop', shopRoutes);
 //app.use('/api', availableTimeRoutes);
 
 // =======================
