@@ -2,6 +2,91 @@ import 'package:flutter/material.dart';
 import 'screens/home/main_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// Example: Call protected API and show result in dialog
+Future<void> _showProtectedResource(BuildContext context) async {
+  try {
+    final token = await getJwtToken();
+    if (token == null) {
+      showDialog(
+        context: context,
+        builder:
+            (context) => AlertDialog(
+              title: Text('Not Logged In'),
+              content: Text('No JWT token found.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('OK'),
+                ),
+              ],
+            ),
+      );
+      return;
+    }
+    final response = await http.get(
+      Uri.parse('http://192.168.31.224:3000/api/protected'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+    );
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text('Protected Resource'),
+            content: Text('Status: ${response.statusCode}\n${response.body}'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('OK'),
+              ),
+            ],
+          ),
+    );
+  } catch (e) {
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text('Error'),
+            content: Text(e.toString()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('OK'),
+              ),
+            ],
+          ),
+    );
+  }
+}
+
+// Helper to get JWT token from shared preferences
+Future<String?> getJwtToken() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getString('jwt_token');
+}
+
+// Example: Use JWT token for authenticated API request
+Future<void> fetchProtectedResource() async {
+  final token = await getJwtToken();
+  if (token == null) {
+    debugPrint('No JWT token found. User not logged in.');
+    return;
+  }
+  final response = await http.get(
+    Uri.parse('http://192.168.31.224:3000/api/protected'),
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+  );
+  debugPrint('Protected resource status: ${response.statusCode}');
+  debugPrint('Protected resource body: ${response.body}');
+}
 
 final TextEditingController usernameController = TextEditingController();
 final TextEditingController passwordController = TextEditingController();
@@ -24,18 +109,24 @@ class _LoginScreenState extends State<LoginScreen> {
       body: jsonEncode({'username': username, 'password': password}),
     );
 
-    // Debug output
     debugPrint('Status code: ${response.statusCode}');
     debugPrint('Response body: ${response.body}');
 
     if (response.statusCode == 200) {
-      // Login successful
+      // Parse token from response
+      final data = jsonDecode(response.body);
+      final token = data['token'];
+      if (token != null) {
+        // Save token to shared preferences
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('jwt_token', token);
+        debugPrint('JWT token saved: $token');
+      }
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => MainScreen()),
       );
     } else {
-      // Show error from backend (after login clicked)
       String errorMsg = 'Login failed.';
       try {
         final data = jsonDecode(response.body);
@@ -153,6 +244,33 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 20,
+                          color: Colors.white,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(height: 10),
+
+                  // Example: Call protected API
+                  Container(
+                    width: 300,
+                    child: ElevatedButton(
+                      onPressed: () => _showProtectedResource(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blueGrey,
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        padding: EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      child: Text(
+                        "Test Protected API",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
                           color: Colors.white,
                           height: 1,
                         ),
