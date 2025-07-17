@@ -24,22 +24,18 @@ router.post('/login', loginLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Password is required.' });
   }
 
-  const user = users.find(u => u.username === username);
-  if (!user) {
-    console.log('User not found');
-    return res.status(401).json({ error: 'Invalid credentials.' });
+  try {
+    const user = await users.findUserByCredentials(username, password);
+    if (!user) {
+      console.log('User not found or password mismatch');
+      return res.status(401).json({ error: 'Invalid credentials.' });
+    }
+    const token = jwt.sign({ userId: user.user_id, username: user.username }, JWT_SECRET, { expiresIn: '1h' });
+    res.json({ token });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({ error: 'Server error.' });
   }
-
-  // Direct password comparison (no hash)
-  let valid = user.password && password === user.password;
-  console.log('Password valid:', valid);
-  if (!valid) {
-    console.log('Password mismatch');
-    return res.status(401).json({ error: 'Invalid credentials.' });
-  }
-
-  const token = jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, { expiresIn: '1h' });
-  res.json({ token });
 });
 
 module.exports = router;
