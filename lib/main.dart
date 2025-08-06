@@ -34,6 +34,7 @@ class SkillHiveApp extends StatelessWidget {
       home: LoginScreen(),
       debugShowCheckedModeBanner: false,
       routes: {
+        '/login': (context) => LoginScreen(),
         '/shop': (context) => ShopScreen(),
         '/profile': (context) => ProfileScreen(),
         '/tutor_session':

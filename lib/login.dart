@@ -113,14 +113,17 @@ class _LoginScreenState extends State<LoginScreen> {
     debugPrint('Response body: ${response.body}');
 
     if (response.statusCode == 200) {
-      // Parse token from response
+      // Parse token and user_id from response
       final data = jsonDecode(response.body);
       final token = data['token'];
-      if (token != null) {
-        // Save token to shared preferences
+      final userId = data['user_id'];
+      if (token != null && userId != null) {
+        // Save token and user_id to shared preferences
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('jwt_token', token);
+        await prefs.setString('user_id', userId.toString());
         debugPrint('JWT token saved: $token');
+        debugPrint('User ID saved: $userId');
       }
       Navigator.pushReplacement(
         context,
