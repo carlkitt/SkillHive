@@ -1,8 +1,56 @@
 import 'package:flutter/material.dart';
 import 'screens/home/main_screen.dart';
+import 'screens/profile/profile_screen.dart';
+
+import 'screens/shop/shop_screen.dart';
+import 'screens/tutor/tutor_session.dart';
+import 'screens/register/register_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
+
+Future<String?> getInitialRoute() async {
+  final prefs = await SharedPreferences.getInstance();
+  final token = prefs.getString('jwt_token');
+  return token != null ? '/main' : '/login';
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final initialRoute = await getInitialRoute() ?? '/login';
+  runApp(SkillHiveApp(initialRoute: initialRoute));
+}
+
+class SkillHiveApp extends StatelessWidget {
+  final String initialRoute;
+  const SkillHiveApp({Key? key, required this.initialRoute}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'SkillHive',
+      theme: ThemeData(
+        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+          selectedItemColor: Colors.grey,
+          unselectedItemColor: Colors.grey,
+          showSelectedLabels: true,
+          showUnselectedLabels: false,
+        ),
+      ),
+      initialRoute: initialRoute,
+      debugShowCheckedModeBanner: false,
+      routes: {
+        '/login': (context) => LoginScreen(),
+        '/shop': (context) => ShopScreen(),
+        '/main': (context) => MainScreen(),
+        '/profile': (context) => ProfileScreen(),
+        '/tutor_session': (context) => TutorSessionScreen(tutor: null),
+        '/register': (context) => const RegisterScreen(),
+      },
+    );
+  }
+}
 
 // Example: Call protected API and show result in dialog
 Future<void> _showProtectedResource(BuildContext context) async {

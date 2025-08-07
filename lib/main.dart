@@ -14,11 +14,25 @@ import 'screens/cart/hivecart_screen.dart';
 import 'screens/messenger/_messenger_screen.dart';
 import 'screens/register/register_screen.dart';
 
-void main() {
-  runApp(SkillHiveApp());
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
+
+Future<String?> getInitialRoute() async {
+  final prefs = await SharedPreferences.getInstance();
+  final token = prefs.getString('jwt_token');
+  return token != null ? '/main' : '/login';
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final initialRoute = await getInitialRoute() ?? '/login';
+  runApp(SkillHiveApp(initialRoute: initialRoute));
 }
 
 class SkillHiveApp extends StatelessWidget {
+  final String initialRoute;
+  const SkillHiveApp({Key? key, required this.initialRoute}) : super(key: key);
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -31,11 +45,12 @@ class SkillHiveApp extends StatelessWidget {
           showUnselectedLabels: false,
         ),
       ),
-      home: LoginScreen(),
+      initialRoute: initialRoute,
       debugShowCheckedModeBanner: false,
       routes: {
         '/login': (context) => LoginScreen(),
         '/shop': (context) => ShopScreen(),
+        '/main': (context) => MainScreen(),
         '/profile': (context) => ProfileScreen(),
         '/tutor_session':
             (context) => TutorSessionScreen(
@@ -45,7 +60,6 @@ class SkillHiveApp extends StatelessWidget {
             ),
         '/notifications': (context) => const NotificationScreen(),
         '/leaderboard': (context) => const LeaderboardScreen(),
-        '/main': (context) => const MainScreen(),
         '/hivecart': (context) => HiveCartScreen(),
         '/messenger': (context) => const MessengerScreen(),
         '/register': (context) => const RegisterScreen(),

@@ -1,3 +1,0 @@
-C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\kotlin\dev\saibotma\jitsi_meet_wrapper\JitsiMeetWrapperActivity.kt
-C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\kotlin\dev\saibotma\jitsi_meet_wrapper\JitsiMeetWrapperPlugin.kt
-C:\projects\SkillHive\local_plugins\jitsi_meet_wrapper\android\src\main\kotlin\dev\saibotma\jitsi_meet_wrapper\JitsiMeetWrapperEventStreamHandler.kt

@@ -28,6 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies: # The following adds the Cupertino icons font to your application.
+  permission_handler: ^11.0.0
   shared_preferences: ^2.2.2
   flutter:
     sdk: flutter
@@ -36,8 +37,7 @@ dependencies: # The following adds the Cupertino icons font to your application.
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  jitsi_meet_wrapper:
-    path: local_plugins/jitsi_meet_wrapper
+  jitsi_meet_wrapper: ^0.2.0
   intl: ^0.19.0
 
 dev_dependencies:

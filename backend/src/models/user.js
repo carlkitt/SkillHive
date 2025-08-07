@@ -10,10 +10,11 @@ async function deductPoints(userId, cost) {
 const mysql = require('mysql2/promise');
 
 const pool = mysql.createPool({
-  host: 'localhost', // or your DB host
-  user: 'root',      // your DB user
-  password: '',      // your DB password
+  host: 'localhost',
+  user: 'root',
+  password: '',
   database: 'skillhivedb',
+
 });
 
 async function getUsers() {
