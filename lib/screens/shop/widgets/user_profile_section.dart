@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,7 +12,7 @@ class UserProfileSection extends StatelessWidget {
     final userId = prefs.getString('user_id');
     if (userId == null) return 0;
     final response = await http.get(
-      Uri.parse('http://192.168.31.224:3000/api/user/$userId/stats'),
+      Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId/stats'),
     );
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);

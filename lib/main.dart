@@ -16,6 +16,7 @@ import 'screens/register/register_screen.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 Future<String?> getInitialRoute() async {
   final prefs = await SharedPreferences.getInstance();
@@ -24,6 +25,9 @@ Future<String?> getInitialRoute() async {
 }
 
 void main() async {
+  print("Loading .env file...");
+  await dotenv.load(fileName: ".env");
+  print("Loaded .env file successfully.");
   WidgetsFlutterBinding.ensureInitialized();
   final initialRoute = await getInitialRoute() ?? '/login';
   runApp(SkillHiveApp(initialRoute: initialRoute));

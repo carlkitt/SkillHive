@@ -8,6 +8,7 @@ async function deductPoints(userId, cost) {
 }
 // Use MySQL database for users
 const mysql = require('mysql2/promise');
+const jwt = require('jsonwebtoken');
 
 const pool = mysql.createPool({
   host: 'localhost',
@@ -22,12 +23,27 @@ async function getUsers() {
   return rows;
 }
 
+function generateToken(userId) {
+  const secretKey = process.env.JWT_SECRET || 'your_secret_key'; // Use a secure key
+  const token = jwt.sign({ userId }, secretKey, { expiresIn: '1h' });
+  return token;
+}
+
 async function findUserByCredentials(username, password) {
   const [rows] = await pool.query(
     'SELECT * FROM users WHERE username = ? AND PASSWORD = ?',
     [username, password]
   );
-  return rows[0]; // returns user object if found, else undefined
+  if (rows.length > 0) {
+    const user = rows[0];
+    return {
+      token: generateToken(user.user_id), // Generate JWT token
+      user_id: user.user_id,
+      is_verified: user.is_verified || 0, // Include is_verified in the response
+    };
+  }
+  
+  return null;
 }
 
 // Fetch user stats (xp, points, level) by user_id from gamification table
@@ -40,6 +56,7 @@ async function getUserStatsById(userId) {
        WHERE g.user_id = ?`,
       [userId]
     );
+    
     return rows[0]; // returns stats object if found, else undefined
   } catch (err) {
     console.error('SQL error in getUserStatsById:', err);

@@ -6,6 +6,7 @@ import 'widgets/shop_item.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({Key? key}) : super(key: key);
@@ -24,7 +25,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
     Future<Map<String, dynamic>> fetchUserStats(String userId) async {
       final response = await http.get(
-        Uri.parse('http://192.168.31.224:3000/api/user/$userId/stats'),
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId/stats'),
       );
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
@@ -35,7 +36,9 @@ class _ShopScreenState extends State<ShopScreen> {
 
     Future<bool> deductPoints(String userId, int cost) async {
       final response = await http.post(
-        Uri.parse('http://192.168.31.224:3000/api/user/$userId/deduct_points'),
+        Uri.parse(
+          '${dotenv.env['API_BASE_URL']}/api/user/$userId/deduct_points',
+        ),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'cost': cost}),
       );
@@ -52,13 +55,13 @@ class _ShopScreenState extends State<ShopScreen> {
       if (userId == null) throw Exception('User not logged in');
 
       final bordersRes = await http.get(
-        Uri.parse('http://192.168.31.224:3000/api/shop/borders'),
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/shop/borders'),
       );
       final badgesRes = await http.get(
-        Uri.parse('http://192.168.31.224:3000/api/shop/badges'),
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/shop/badges'),
       );
       final vouchersRes = await http.get(
-        Uri.parse('http://192.168.31.224:3000/api/shop/vouchers'),
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/shop/vouchers'),
       );
       final userStats = await fetchUserStats(userId);
       if (bordersRes.statusCode == 200 &&

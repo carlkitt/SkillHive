@@ -9,6 +9,7 @@ import 'package:skillhive/screens/messenger/_messenger_screen.dart'; // <-- Add 
 import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
 import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add this import
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -36,7 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<Map<String, dynamic>> fetchUserStats(String userId) async {
     final response = await http.get(
-      Uri.parse('http://192.168.31.224:3000/api/user/$userId/stats'),
+      Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId/stats'),
     );
     if (response.statusCode == 200) {
       return jsonDecode(response.body);

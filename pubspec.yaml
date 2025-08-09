@@ -28,6 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies: # The following adds the Cupertino icons font to your application.
+  flutter_dotenv: ^5.0.2
   permission_handler: ^11.0.0
   shared_preferences: ^2.2.2
   flutter:
@@ -113,3 +114,4 @@ flutter:
     - assets/images/learner/badges/
     - assets/images/messenger/chat_pic.jpeg
     - assets/images/shop_items/
+    - .env

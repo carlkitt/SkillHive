@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/home/main_screen.dart';
 import 'screens/profile/profile_screen.dart';
-
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'screens/shop/shop_screen.dart';
 import 'screens/tutor/tutor_session.dart';
 import 'screens/register/register_screen.dart';
@@ -74,7 +74,7 @@ Future<void> _showProtectedResource(BuildContext context) async {
       return;
     }
     final response = await http.get(
-      Uri.parse('http://192.168.31.224:3000/api/protected'),
+      Uri.parse('${dotenv.env['API_BASE_URL']}/api/protected'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
@@ -126,7 +126,7 @@ Future<void> fetchProtectedResource() async {
     return;
   }
   final response = await http.get(
-    Uri.parse('http://192.168.31.224:3000/api/protected'),
+    Uri.parse('${dotenv.env['API_BASE_URL']}/api/protected'),
     headers: {
       'Authorization': 'Bearer $token',
       'Content-Type': 'application/json',
@@ -151,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final response = await http.post(
       Uri.parse(
-        'http://192.168.31.224:3000/api/login', // <-- update to match backend IP
+        '${dotenv.env['API_BASE_URL']}/api/login', // <-- update to match backend IP
       ),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'username': username, 'password': password}),
@@ -165,6 +165,30 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = jsonDecode(response.body);
       final token = data['token'];
       final userId = data['user_id'];
+      final isVerified = data['is_verified'];
+      debugPrint('sudeid: $userId');
+      debugPrint('isVerified: $isVerified');
+      if (isVerified != 1) {
+        debugPrint('Account not verified');
+        showDialog(
+          context: context,
+          builder:
+              (context) => AlertDialog(
+                title: Text('Account Not Verified'),
+                content: Text(
+                  'Your account is not verified. Please contact support.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('OK'),
+                  ),
+                ],
+              ),
+        );
+        return;
+      }
+
       if (token != null && userId != null) {
         // Save token and user_id to shared preferences
         final prefs = await SharedPreferences.getInstance();
