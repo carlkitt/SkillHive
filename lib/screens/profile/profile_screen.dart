@@ -295,6 +295,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/user_inventory');
+                      },
+                      icon: Icon(Icons.inventory, color: Colors.white),
+                      label: Text(
+                        'My Inventory',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue[700],
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 12,
+                        ),
+                        textStyle: TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   // --- End Payment Button Example ---
                   GestureDetector(

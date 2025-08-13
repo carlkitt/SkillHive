@@ -7,27 +7,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 class UserProfileSection extends StatelessWidget {
   const UserProfileSection({Key? key}) : super(key: key);
 
-  Future<int> fetchUserPoints() async {
+  Future<Map<String, dynamic>> fetchUserProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('user_id');
-    if (userId == null) return 0;
+    if (userId == null) return {'points': 0, 'profile_pic_url': null};
     final response = await http.get(
       Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId/stats'),
     );
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
-      return data['points'] ?? 0;
+      return {
+        'points': data['points'] ?? 0,
+        'profile_pic_url': data['profile_pic_url'] ?? null,
+      };
     } else {
-      return 0;
+      return {'points': 0, 'profile_pic_url': null};
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<int>(
-      future: fetchUserPoints(),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: fetchUserProfile(),
       builder: (context, snapshot) {
-        int userPoints = snapshot.data ?? 0;
+        final userPoints = snapshot.data?['points'] ?? 0;
+        final profilePicUrl = snapshot.data?['profile_pic_url'];
+        ImageProvider profileImage;
+        if (profilePicUrl != null &&
+            profilePicUrl != '' &&
+            profilePicUrl != 'NULL') {
+          if (profilePicUrl.startsWith('http')) {
+            profileImage = NetworkImage(profilePicUrl);
+          } else {
+            profileImage = AssetImage(profilePicUrl);
+          }
+        } else {
+          profileImage = AssetImage(
+            'assets/images/mainpage_pictures/profile_pic.png',
+          );
+        }
         return Column(
           children: [
             Container(
@@ -51,12 +69,7 @@ class UserProfileSection extends StatelessWidget {
                         height: 60,
                         fit: BoxFit.cover,
                       ),
-                      CircleAvatar(
-                        radius: 25,
-                        backgroundImage: AssetImage(
-                          'assets/images/mainpage_pictures/profile_pic.png',
-                        ),
-                      ),
+                      CircleAvatar(radius: 25, backgroundImage: profileImage),
                       Positioned(
                         top: 4,
                         right: 4,

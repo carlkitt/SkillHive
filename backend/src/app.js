@@ -34,6 +34,7 @@ const shopRoutes = require('./routes/shop');
 const userRoutes = require('./routes/user');
 const pointsRoutes = require('./routes/points');
 const paymongoRoutes = require('./routes/paymongo');
+const inventoryRoutes = require('./routes/inventory');
 //const availableTimeRoutes = require('./availableTimeRoutes');
 
 // =======================
@@ -46,6 +47,7 @@ app.use(express.json());
 // =======================
 // Routes
 app.use('/api/paymongo', paymongoRoutes);
+app.use('/api/inventory', inventoryRoutes);
 // =======================
 app.use('/api', authRoutes);
 app.use('/api', protectedRoutes);

@@ -13,7 +13,9 @@ import 'screens/home/main_screen.dart';
 import 'screens/cart/hivecart_screen.dart';
 import 'screens/messenger/_messenger_screen.dart';
 import 'screens/register/register_screen.dart';
+
 import 'screens/payment/payment_screen.dart';
+import 'screens/shop/user_inventory_screen.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
@@ -69,6 +71,7 @@ class SkillHiveApp extends StatelessWidget {
         '/messenger': (context) => const MessengerScreen(),
         '/register': (context) => const RegisterScreen(),
         '/payment': (context) => PaymentScreen(), // <-- Add this route
+        '/user_inventory': (context) => const UserInventoryScreen(),
       },
     );
   }
