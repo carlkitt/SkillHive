@@ -10,6 +10,11 @@ const cors = require('cors');
 require('dotenv').config();
 
 // =======================
+// Environment Variables
+// =======================
+require('dotenv').config();
+
+// =======================
 // MySQL Pool Setup
 // =======================
 const { createPool } = require('./utils/mysqlQuery');
@@ -28,6 +33,7 @@ const protectedRoutes = require('./routes/protected');
 const shopRoutes = require('./routes/shop');
 const userRoutes = require('./routes/user');
 const pointsRoutes = require('./routes/points');
+const paymongoRoutes = require('./routes/paymongo');
 //const availableTimeRoutes = require('./availableTimeRoutes');
 
 // =======================
@@ -39,6 +45,7 @@ app.use(express.json());
 
 // =======================
 // Routes
+app.use('/api/paymongo', paymongoRoutes);
 // =======================
 app.use('/api', authRoutes);
 app.use('/api', protectedRoutes);

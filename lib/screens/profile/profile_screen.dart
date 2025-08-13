@@ -274,6 +274,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  // --- Payment Button Example ---
+                  Center(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/payment');
+                      },
+                      icon: Icon(Icons.payment, color: Colors.white),
+                      label: Text(
+                        'Pay Tutor',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.amber[700],
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 12,
+                        ),
+                        textStyle: TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // --- End Payment Button Example ---
                   GestureDetector(
                     onTap: () {
                       Navigator.push(
