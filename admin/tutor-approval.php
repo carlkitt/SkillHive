@@ -62,9 +62,10 @@
                         }
 
                         // Handle approve action
+
                         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['approve_student_id'])) {
                             $student_id = $conn->real_escape_string($_POST['approve_student_id']);
-                            $update_sql = "UPDATE users SET is_verified=1 WHERE student_id_no='$student_id'";
+                            $update_sql = "UPDATE users SET apply_as_tutor = 'y' WHERE student_id_no='$student_id'";
                             $conn->query($update_sql);
                         }
 
@@ -72,7 +73,7 @@
                         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reject_student_id']) && isset($_POST['reject_comment'])) {
                             $student_id = $conn->real_escape_string($_POST['reject_student_id']);
                             $comment = $conn->real_escape_string($_POST['reject_comment']);
-                            $update_sql = "UPDATE users SET is_verified=2 WHERE student_id_no='$student_id'";
+                            $update_sql = "UPDATE users SET apply_as_tutor = 'r' WHERE student_id_no='$student_id'";
                             $conn->query($update_sql);
                             $insert_sql = "INSERT INTO reject_comments (student_id_no, comment, rejected_at) VALUES ('$student_id', '$comment', NOW())";
                             $conn->query($insert_sql);
@@ -148,7 +149,8 @@
                         $sql = "SELECT u.full_name, u.student_id_no, u.course, u.year_level, rc.rejected_at, rc.comment 
                                 FROM users u 
                                 LEFT JOIN reject_comments rc ON u.student_id_no = rc.student_id_no 
-                                WHERE u.role='student' AND u.is_verified=2";
+                                WHERE u.apply_as_tutor='r'
+                                ORDER BY rc.rejected_at DESC";
                         $result = $conn->query($sql);
                         if ($result && $result->num_rows > 0) {
                             while ($row = $result->fetch_assoc()) {

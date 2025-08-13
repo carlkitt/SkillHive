@@ -46,17 +46,7 @@
                     <div class="metric-card">
                         <div class="icon">&#128221;</div>
                         <div class="heading">Tutor Applications Pending</div>
-                        <?php
-                        $conn = new mysqli("localhost", "root", "", "skillhivedb");
-                        if ($conn->connect_error) {
-                            echo '<div class="number">0</div>';
-                        } else {
-                            $result = $conn->query("SELECT COUNT(*) AS pending_count FROM users WHERE role='student' AND is_verified=0");
-                            $row = $result ? $result->fetch_assoc() : ['pending_count' => 0];
-                            echo '<div class="number">' . $row['pending_count'] . '</div>';
-                            $conn->close();
-                        }
-                        ?>
+                        <div class="number">5</div>
                         <a href="tutor-approval.php">
                             <button class="action-btn">&#128221; Review Applications</button>
                         </a>
