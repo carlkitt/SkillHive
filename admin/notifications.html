@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SkillHive Admin - Notifications</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/notifications.css">
+    <script>
+        // function toggleSidebar() {
+        //     document.querySelector('.sidebar').classList.toggle('collapsed');
+        // }
+        function markRead(btn) {
+            const notif = btn.closest('.notification');
+            notif.classList.remove('unread');
+        }
+        function deleteNotif(btn) {
+            const notif = btn.closest('.notification');
+            notif.remove();
+        }
+    </script>
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar" aria-label="Sidebar navigation">
+            <div class="brand">
+                <span class="logo">&#128187;</span>
+                <span>SkillHive</span>
+            </div>
+            <button class="collapse-btn" title="Toggle sidebar" aria-label="Toggle sidebar" style="display:none">&#9776;</button>
+            <nav class="nav" role="navigation">
+                <a href="index.html"><span class="nav-icon">&#127968;</span><span>Dashboard</span></a>
+                <a href="tutor-approval.html"><span class="nav-icon">&#128221;</span><span>Tutor Approval</span></a>
+                <a href="session-monitoring.html"><span class="nav-icon">&#128250;</span><span>Session Monitoring</span></a>
+                <a href="analytics.html"><span class="nav-icon">&#128200;</span><span>Analytics</span></a>
+                <a href="user-management.html"><span class="nav-icon">&#128101;</span><span>User Management</span></a>
+                <a href="payments.html"><span class="nav-icon">&#128179;</span><span>Payments</span></a>
+                <a href="reports.html"><span class="nav-icon">&#128196;</span><span>Reports</span></a>
+                <a href="notifications.html" class="active"><span class="nav-icon">&#128276;</span><span>Notifications</span></a>
+            </nav>
+            <button class="logout" aria-label="Logout"><span class="nav-icon">&#128682;</span><span>Logout</span></button>
+        </aside>
+        <div class="main">
+            <header class="topbar" aria-label="Top bar">
+                <div>
+                    <strong>Welcome, Admin</strong>
+                </div>
+                <div class="actions">
+                    <button class="alert" aria-label="Notifications">&#128276;</button>
+                    <button class="alert" aria-label="Quick Actions">&#9881;</button>
+                </div>
+            </header>
+            <main class="content">
+                <div class="section-header">
+                    <h2>Notification Management</h2>
+                </div>
+                <div class="notifications-card">
+                    <ul class="notifications-list">
+                        <li class="notification unread">
+                            <span class="icon">&#128276;</span>
+                            <div class="content">
+                                <div class="title">New Tutor Application</div>
+                                <div class="meta">Maria Cruz &middot; 2 mins ago</div>
+                                <div>Maria Cruz has submitted a new tutor application for review.</div>
+                                <div class="actions">
+                                    <button class="mark-read" onclick="markRead(this)">Mark as Read</button>
+                                    <button class="delete" onclick="deleteNotif(this)">Delete</button>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="notification unread">
+                            <span class="icon">&#9888;</span>
+                            <div class="content">
+                                <div class="title">Session Flagged</div>
+                                <div class="meta">Session #S1002 &middot; 10 mins ago</div>
+                                <div>Session #S1002 has been flagged for review due to inappropriate content.</div>
+                                <div class="actions">
+                                    <button class="mark-read" onclick="markRead(this)">Mark as Read</button>
+                                    <button class="delete" onclick="deleteNotif(this)">Delete</button>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="notification">
+                            <span class="icon">&#128179;</span>
+                            <div class="content">
+                                <div class="title">Payment Completed</div>
+                                <div class="meta">John Learner &middot; 1 hour ago</div>
+                                <div>Payment of ₱200 from John Learner has been completed.</div>
+                                <div class="actions">
+                                    <button class="delete" onclick="deleteNotif(this)">Delete</button>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="notification">
+                            <span class="icon">&#9989;</span>
+                            <div class="content">
+                                <div class="title">Tutor Approved</div>
+                                <div class="meta">Jane Tutor &middot; 2 hours ago</div>
+                                <div>Jane Tutor's application has been approved.</div>
+                                <div class="actions">
+                                    <button class="delete" onclick="deleteNotif(this)">Delete</button>
+                                </div>
+                            </div>
+                        </li>
+                        <li class="notification">
+                            <span class="icon">&#128181;</span>
+                            <div class="content">
+                                <div class="title">Payout Processed</div>
+                                <div class="meta">Mike Tutor &middot; 3 hours ago</div>
+                                <div>Payout of ₱700 to Mike Tutor has been processed.</div>
+                                <div class="actions">
+                                    <button class="delete" onclick="deleteNotif(this)">Delete</button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </main>
+        </div>
+    </div>
+</body>
+</html>

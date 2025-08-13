@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SkillHive Admin - Session Monitoring</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <style>
+        :root {
+            --primary: #23395d;
+            --accent: #4fd1c5;
+            --bg: #f7fafc;
+            --sidebar-width: 220px;
+            --sidebar-bg: #232e3c;
+            --card-bg: #fff;
+            --border: #e3e9f2;
+            --button-bg: #f7fafc;
+            --button-border: #bfc9d9;
+            --button-radius: 8px;
+            --icon-bg: #e6fffa;
+            --shadow: 0 2px 8px rgba(0,0,0,0.06);
+            --transition: 0.2s cubic-bezier(.4,0,.2,1);
+            --badge-active: #38a169;
+            --badge-flagged: #e53e3e;
+            --badge-completed: #3182ce;
+            --badge-bg-active: #e6fffa;
+            --badge-bg-flagged: #fff5f5;
+            --badge-bg-completed: #ebf8ff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bg);
+            color: #222;
+        }
+        .dashboard {
+            display: flex;
+            min-height: 100vh;
+        }
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--sidebar-bg);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem 1rem;
+            transition: width var(--transition);
+            min-width: 60px;
+        }
+        
+        .sidebar.collapsed {
+            width: 60px;
+        }
+        .sidebar .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 2rem;
+    letter-spacing: 1px;
+    font-family: 'Segoe UI', Arial, sans-serif; /* Add this line */
+    }
+        .sidebar .brand .logo {
+            font-size: 2rem;
+            color: var(--accent);
+        }
+        .nav {
+            flex: 1;
+        }
+        .nav a {
+            display: flex;
+            align-items: center;
+            gap: 0.8em;
+            color: #fff;
+            text-decoration: none;
+            padding: 0.7rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.3rem;
+            transition: background 0.18s, color 0.18s;
+            font-size: 1rem;
+            font-family: inherit;
+            font-weight: 500;
+        }
+        .nav a .nav-icon {
+            font-size: 1.25em;
+            width: 1.5em;
+            text-align: center;
+        }
+        .nav a.active, .nav a:hover {
+            background: var(--accent);
+            color: #222;
+        }
+        .sidebar .logout {
+            margin-top: 2rem;
+            color: #fff;
+            background: none;
+            border: 2px solid #bfc9d9;
+            padding: 0.6rem 1.2rem;
+            border-radius: var(--button-radius);
+            cursor: pointer;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: background 0.2s, color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5em;
+        }
+        .sidebar .logout:hover {
+            background: #fff;
+            color: var(--primary);
+        }
+        .sidebar.collapsed .brand span:not(.logo),
+        .sidebar.collapsed .nav a span:not(.nav-icon),
+        .sidebar.collapsed .logout span:not(.nav-icon) {
+            display: none;
+        }
+        .sidebar.collapsed .nav a {
+            justify-content: center;
+            padding: 0.7rem 0.2rem;
+        }
+        .sidebar.collapsed .logout {
+            justify-content: center;
+            padding: 0.6rem 0.2rem;
+        }
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        .topbar {
+            background: #fff;
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e2e8f0;
+            position: relative;
+        }
+        .topbar .left {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+        }
+        .topbar .admin {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 1.08rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5em;
+        }
+        .topbar .actions {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+        }
+        .topbar .alert, .topbar .settings {
+            background: var(--accent);
+            color: #232e3c;
+            border-radius: 50%;
+            width: 2.2rem;
+            height: 2.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border: 2px solid #bfc9d9;
+            margin-left: 0.2rem;
+            transition: background 0.2s, border 0.2s;
+        }
+        .topbar .alert:hover, .topbar .settings:hover {
+            background: #fff;
+            border: 2px solid var(--accent);
+        }
+        .content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+        .section-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+        }
+        .section-header h2 {
+            font-size: 1.3rem;
+            color: var(--primary);
+            font-family: 'Segoe UI Semibold', 'Segoe UI', Arial, sans-serif;
+            font-weight: 700;
+            margin: 0;
+        }
+        .filters-bar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+        }
+        .filters-bar input[type="search"], .filters-bar select {
+            padding: 0.45em 1em;
+            border-radius: var(--button-radius);
+            border: 1.5px solid var(--button-border);
+            font-size: 1rem;
+            font-family: inherit;
+            background: #fff;
+            min-width: 140px;
+        }
+        .filters-bar input[type="search"] {
+            min-width: 200px;
+        }
+        .session-table-container {
+            background: var(--card-bg);
+            border-radius: 14px;
+            border: 2px solid var(--border);
+            padding: 1.5rem;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: transparent;
+        }
+        th, td {
+            padding: 0.7em 1em;
+            text-align: left;
+        }
+        th {
+            background: #f1f5fa;
+            color: var(--primary);
+            font-size: 1rem;
+            font-weight: 600;
+            border-bottom: 2px solid var(--border);
+            cursor: pointer;
+            user-select: none;
+        }
+        tr {
+            border-bottom: 1px solid #e8eef7;
+        }
+        td {
+            font-size: 0.98rem;
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.2em 0.8em;
+            border-radius: 12px;
+            font-size: 0.95em;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+        .badge-active {
+            background: var(--badge-bg-active);
+            color: var(--badge-active);
+        }
+        .badge-flagged {
+            background: var(--badge-bg-flagged);
+            color: var(--badge-flagged);
+        }
+        .badge-completed {
+            background: var(--badge-bg-completed);
+            color: var(--badge-completed);
+        }
+        .actions-col {
+            display: flex;
+            gap: 0.5em;
+        }
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3em;
+            background: var(--button-bg);
+            border: 1.5px solid var(--button-border);
+            border-radius: var(--button-radius);
+            padding: 0.25em 0.9em;
+            font-size: 0.98rem;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.2s, border 0.2s, color 0.2s;
+        }
+        .action-btn.view {
+            color: var(--primary);
+        }
+        .action-btn.end {
+            color: var(--badge-active);
+            border-color: var(--badge-active);
+        }
+        .action-btn.resolve {
+            color: var(--badge-flagged);
+            border-color: var(--badge-flagged);
+        }
+        .action-btn.view:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #222;
+        }
+        .action-btn.end:hover {
+            background: var(--badge-bg-active);
+            border-color: var(--badge-active);
+        }
+        .action-btn.resolve:hover {
+            background: var(--badge-bg-flagged);
+            border-color: var(--badge-flagged);
+        }
+        .tooltip {
+            position: relative;
+            cursor: pointer;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 220px;
+            background: #222;
+            color: #fff;
+            text-align: left;
+            border-radius: 6px;
+            padding: 0.7em 1em;
+            position: absolute;
+            z-index: 10;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.18s;
+            font-size: 0.98em;
+            pointer-events: none;
+        }
+        .tooltip:focus .tooltiptext,
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+        .no-sessions-row td {
+            text-align: center;
+            color: #888;
+            font-style: italic;
+        }
+        @media (max-width: 900px) {
+            .dashboard {
+                flex-direction: column;
+            }
+            .sidebar {
+                flex-direction: row;
+                width: 100%;
+                padding: 1rem;
+                align-items: center;
+                justify-content: space-between;
+            }
+            .sidebar .brand {
+                margin-bottom: 0;
+            }
+            .nav {
+                display: flex;
+                gap: 1rem;
+            }
+            .main {
+                width: 100%;
+            }
+        }
+        @media (max-width: 600px) {
+            .content {
+                padding: 1rem;
+            }
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            .session-table-container {
+                padding: 0.5rem;
+            }
+            th, td {
+                padding: 0.5em 0.5em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar" aria-label="Sidebar navigation">
+            <div class="brand">
+                <span class="logo">&#128187;</span>
+                <span>SkillHive</span>
+            </div>
+            <nav class="nav" role="navigation" aria-label="Main navigation">
+                <a href="index.html"><span class="nav-icon">&#127968;</span><span>Dashboard</span></a>
+                <a href="tutor-approval.html"><span class="nav-icon">&#128221;</span><span>Tutor Approval</span></a>
+                <a href="session-monitoring.html" class="active"><span class="nav-icon">&#128250;</span><span>Session Monitoring</span></a>
+                <a href="analytics.html"><span class="nav-icon">&#128200;</span><span>Analytics</span></a>
+                <a href="user-management.html"><span class="nav-icon">&#128101;</span><span>User Management</span></a>
+                <a href="payments.html"><span class="nav-icon">&#128179;</span><span>Payments</span></a>
+                <a href="reports.html"><span class="nav-icon">&#128196;</span><span>Reports</span></a>
+                <a href="notifications.html"><span class="nav-icon">&#128276;</span><span>Notifications</span></a>
+            </nav>
+            <button class="logout" aria-label="Logout"><span class="nav-icon">&#128682;</span><span>Logout</span></button>
+        </aside>
+        <div class="main">
+            <header class="topbar" aria-label="Top bar">
+                <div class="left">
+                    <span class="admin">&#128100; Welcome, Admin</span>
+                </div>
+                <div class="actions">
+                    <button class="alert" aria-label="Notifications">&#128276;</button>
+                    <button class="settings" aria-label="Settings">&#9881;</button>
+                </div>
+            </header>
+            <main class="content">
+                <div class="section-header">
+                    <h2 id="main-title">Session Monitoring</h2>
+                </div>
+                <form class="filters-bar" aria-label="Session filters" onsubmit="return false;">
+                    <input type="search" id="searchInput" placeholder="Search by session/tutor..." aria-label="Search sessions or tutors" oninput="filterSessions()" />
+                    <select id="statusFilter" aria-label="Filter by status" onchange="filterSessions()">
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Flagged">Flagged</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    <select id="tutorFilter" aria-label="Filter by tutor" onchange="filterSessions()">
+                        <option value="">All Tutors</option>
+                        <option>Jane Tutor</option>
+                        <option>Mike Tutor</option>
+                        <option>Anna Tutor</option>
+                    </select>
+                </form>
+                <div class="session-table-container" aria-label="Session table">
+                    <table id="sessionTable">
+                        <thead>
+                            <tr>
+                                <th tabindex="0" aria-label="Sort by Session ID" onclick="sortTable(0)">Session ID</th>
+                                <th tabindex="0" aria-label="Sort by Tutor" onclick="sortTable(1)">Tutor</th>
+                                <th tabindex="0" aria-label="Sort by Status" onclick="sortTable(2)">Status</th>
+                                <th tabindex="0" aria-label="Sort by Start Time" onclick="sortTable(3)">Start Time</th>
+                                <th tabindex="0" aria-label="Sort by Duration" onclick="sortTable(4)">Duration</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sessionTableBody">
+                            <!-- Session rows will be rendered by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </main>
+        </div>
+    </div>
+    <script>
+        // Removed Sidebar collapse
+        // function toggleSidebar() {
+        //     document.querySelector('.sidebar').classList.toggle('collapsed');
+        // }
+        // Demo session data
+        const sessions = [
+            {
+                id: "#S1001",
+                tutor: "Jane Tutor",
+                status: "Active",
+                start: "10:05 AM",
+                duration: "25 min",
+                flaggedReason: ""
+            },
+            {
+                id: "#S1002",
+                tutor: "Mike Tutor",
+                status: "Flagged",
+                start: "9:50 AM",
+                duration: "40 min",
+                flaggedReason: "Inappropriate content reported by learner."
+            },
+            {
+                id: "#S1003",
+                tutor: "Jane Tutor",
+                status: "Active",
+                start: "10:20 AM",
+                duration: "10 min",
+                flaggedReason: ""
+            },
+            {
+                id: "#S1004",
+                tutor: "Anna Tutor",
+                status: "Completed",
+                start: "9:00 AM",
+                duration: "60 min",
+                flaggedReason: ""
+            }
+        ];
+
+        let sortDirection = 1; // 1: ascending, -1: descending
+        let sortColumn = 0;
+
+        function renderSessions() {
+            const tbody = document.getElementById('sessionTableBody');
+            let filtered = sessions.filter(s => {
+                const search = document.getElementById('searchInput').value.toLowerCase();
+                const status = document.getElementById('statusFilter').value;
+                const tutor = document.getElementById('tutorFilter').value;
+                let match = true;
+                if (search && !(s.id.toLowerCase().includes(search) || s.tutor.toLowerCase().includes(search))) match = false;
+                if (status && s.status !== status) match = false;
+                if (tutor && s.tutor !== tutor) match = false;
+                return match;
+            });
+
+            // Sort
+            filtered.sort((a, b) => {
+                let valA, valB;
+                switch (sortColumn) {
+                    case 0: valA = a.id; valB = b.id; break;
+                    case 1: valA = a.tutor; valB = b.tutor; break;
+                    case 2: valA = a.status; valB = b.status; break;
+                    case 3: valA = a.start; valB = b.start; break;
+                    case 4: valA = parseInt(a.duration); valB = parseInt(b.duration); break;
+                    default: valA = a.id; valB = b.id;
+                }
+                if (valA < valB) return -1 * sortDirection;
+                if (valA > valB) return 1 * sortDirection;
+                return 0;
+            });
+
+            tbody.innerHTML = '';
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr class="no-sessions-row"><td colspan="6">No sessions found.</td></tr>`;
+                return;
+            }
+            filtered.forEach(s => {
+                let badgeClass = s.status === "Active" ? "badge-active" : s.status === "Flagged" ? "badge-flagged" : "badge-completed";
+                let badge = `<span class="badge ${badgeClass}" aria-label="${s.status}">${s.status}</span>`;
+                let tooltip = s.status === "Flagged" && s.flaggedReason
+                    ? `<span class="tooltip" tabindex="0" aria-label="Flagged reason: ${s.flaggedReason}">${badge}
+                        <span class="tooltiptext">${s.flaggedReason}</span>
+                       </span>`
+                    : badge;
+                let actions = `<button class="action-btn view" aria-label="View session ${s.id}">&#128065; View</button>`;
+                if (s.status === "Active") {
+                    actions += `<button class="action-btn end" aria-label="End session ${s.id}">&#10060; End</button>`;
+                }
+                if (s.status === "Flagged") {
+                    actions += `<button class="action-btn resolve" aria-label="Resolve flagged session ${s.id}">&#9888; Resolve</button>`;
+                }
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${s.id}</td>
+                        <td>${s.tutor}</td>
+                        <td>${tooltip}</td>
+                        <td>${s.start}</td>
+                        <td>${s.duration}</td>
+                        <td class="actions-col">${actions}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function filterSessions() {
+            renderSessions();
+        }
+
+        function sortTable(col) {
+            if (sortColumn === col) {
+                sortDirection *= -1;
+            } else {
+                sortColumn = col;
+                sortDirection = 1;
+            }
+            renderSessions();
+        }
+
+        // Keyboard navigation for table headers (sorting)
+        document.addEventListener('DOMContentLoaded', function() {
+            renderSessions();
+            document.querySelectorAll('th[tabindex="0"]').forEach((th, idx) => {
+                th.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        sortTable(idx);
+                        e.preventDefault();
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

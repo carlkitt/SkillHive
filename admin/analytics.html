@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SkillHive Admin - Analytics</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/analytics.css">
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar" aria-label="Sidebar navigation">
+            <div class="brand">
+                <span class="logo">&#128187;</span>
+                <span>SkillHive</span>
+            </div>
+            <button class="collapse-btn" title="Toggle sidebar" aria-label="Toggle sidebar" style="display:none">&#9776;</button>
+            <nav class="nav" role="navigation">
+                <a href="index.html"><span class="nav-icon">&#127968;</span><span>Dashboard</span></a>
+                <a href="tutor-approval.html"><span class="nav-icon">&#128221;</span><span>Tutor Approval</span></a>
+                <a href="session-monitoring.html"><span class="nav-icon">&#128250;</span><span>Session Monitoring</span></a>
+                <a href="analytics.html" class="active"><span class="nav-icon">&#128200;</span><span>Analytics</span></a>
+                <a href="user-management.html"><span class="nav-icon">&#128101;</span><span>User Management</span></a>
+                <a href="payments.html"><span class="nav-icon">&#128179;</span><span>Payments</span></a>
+                <a href="reports.html"><span class="nav-icon">&#128196;</span><span>Reports</span></a>
+                <a href="notifications.html"><span class="nav-icon">&#128276;</span><span>Notifications</span></a>
+            </nav>
+            <button class="logout" aria-label="Logout"><span class="nav-icon">&#128682;</span><span>Logout</span></button>
+        </aside>
+        <div class="main">
+            <header class="topbar" aria-label="Top bar">
+                <div>
+                    <strong>Welcome, Admin</strong>
+                </div>
+                <div class="actions">
+                    <button class="alert" aria-label="Notifications">&#128276;</button>
+                    <button class="alert" aria-label="Quick Actions">&#9881;</button>
+                </div>
+            </header>
+            <main class="content" id="main-content" tabindex="-1">
+                <h1 class="visually-hidden">Analytics Dashboard</h1>
+                <nav aria-label="Analytics quick links" class="analytics-nav" style="margin-bottom:1.5rem;">
+                    <a href="#tutor-performance" class="export-btn" tabindex="0">Tutor Performance</a>
+                    <a href="#session-counts" class="export-btn" tabindex="0">Session Counts</a>
+                    <a href="#user-growth" class="export-btn" tabindex="0">User Growth</a>
+                    <a href="#revenue" class="export-btn" tabindex="0">Revenue</a>
+                </nav>
+                <section class="analytics-grid" aria-label="Analytics overview">
+                    <section class="card" id="tutor-performance" role="region" aria-labelledby="tutor-performance-title" tabindex="0">
+                        <h2 id="tutor-performance-title">Tutor Performance</h2>
+                        <div class="chart-placeholder" aria-label="Tutor Performance Chart" role="img">
+                            <span>Chart Placeholder</span>
+                            <!-- Suggestion: Use Chart.js or ApexCharts for real charts -->
+                        </div>
+                        <ul class="stats-list">
+                            <li>Top Tutor: <strong>Jane Tutor</strong></li>
+                            <li>Avg. Rating: <strong>4.8/5</strong></li>
+                            <li>Sessions Completed: <strong>120</strong></li>
+                        </ul>
+                        <button class="export-btn" aria-label="Export Tutor Performance data" tabindex="0">&#128190; Export</button>
+                    </section>
+                    <section class="card" id="session-counts" role="region" aria-labelledby="session-counts-title" tabindex="0">
+                        <h2 id="session-counts-title">Session Counts</h2>
+                        <div class="chart-placeholder" aria-label="Session Counts Chart" role="img">
+                            <span>Chart Placeholder</span>
+                        </div>
+                        <ul class="stats-list">
+                            <li>Today: <strong>24</strong></li>
+                            <li>This Week: <strong>110</strong></li>
+                            <li>This Month: <strong>420</strong></li>
+                        </ul>
+                        <button class="export-btn" aria-label="Export Session Counts data" tabindex="0">&#128190; Export</button>
+                    </section>
+                    <section class="card" id="user-growth" role="region" aria-labelledby="user-growth-title" tabindex="0">
+                        <h2 id="user-growth-title">User Growth</h2>
+                        <div class="chart-placeholder" aria-label="User Growth Chart" role="img">
+                            <span>Chart Placeholder</span>
+                        </div>
+                        <ul class="stats-list">
+                            <li>New Users Today: <strong>8</strong></li>
+                            <li>Total Users: <strong>383</strong></li>
+                        </ul>
+                        <button class="export-btn" aria-label="Export User Growth data" tabindex="0">&#128190; Export</button>
+                    </section>
+                    <section class="card" id="revenue" role="region" aria-labelledby="revenue-title" tabindex="0">
+                        <h2 id="revenue-title">Revenue (GCash)</h2>
+                        <div class="chart-placeholder" aria-label="Revenue Chart" role="img">
+                            <span>Chart Placeholder</span>
+                        </div>
+                        <ul class="stats-list">
+                            <li>Today: <strong>₱1,200</strong></li>
+                            <li>This Month: <strong>₱18,500</strong></li>
+                        </ul>
+                        <button class="export-btn" aria-label="Export Revenue data" tabindex="0">&#128190; Export</button>
+                    </section>
+                </section>
+            </main>
+        </div>
+    </div>
+    <style>
+        .visually-hidden {
+            position: absolute !important;
+            height: 1px; width: 1px;
+            overflow: hidden;
+            clip: rect(1px,1px,1px,1px);
+            white-space: nowrap;
+        }
+    </style>
+    <script>
+        // function toggleSidebar() {
+        //     document.querySelector('.sidebar').classList.toggle('collapsed');
+        // }
+        // Suggestion: Use Chart.js or ApexCharts for real charts.
+        // Suggestion: Modularize JS for analytics data fetching and export.
+        // Suggestion: Add keyboard navigation for export buttons and focus management.
+    </script>
+</body>
+</html>

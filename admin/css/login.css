@@ -1,0 +1,121 @@
+:root {
+    --primary: #23395d;
+    --accent: #4fd1c5;
+    --bg: #f7fafc;
+    --card-bg: #fff;
+    --border: #e3e9f2;
+    --button-bg: #4fd1c5;
+    --button-color: #23395d;
+    --button-radius: 8px;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.login-container {
+    background: var(--card-bg);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    border: 2px solid var(--border);
+    padding: 2.5rem 2rem 2rem 2rem;
+    width: 100%;
+    max-width: 370px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.login-logo {
+    font-size: 2.5rem;
+    color: var(--accent);
+    margin-bottom: 0.5em;
+}
+.skillhive-brand {
+    font-family: 'Segoe UI Semibold', 'Segoe UI', Arial, sans-serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--primary);
+    margin-left: 0.3em;
+    margin-bottom: 0.1em;
+    display: inline-block;
+    vertical-align: middle;
+}
+.login-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 1.5em;
+    letter-spacing: 1px;
+}
+.login-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1em;
+}
+.login-form label {
+    font-size: 1.08rem;
+    color: #23395d;
+    font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+    font-weight: 400;
+    margin-bottom: 0.3em;
+    letter-spacing: 0.5px;
+}
+
+.login-form input[type="text"],
+.login-form input[type="password"],
+.login-form input[type="email"] {
+    width: 90%;
+    padding: 0.9em 1em;
+    border-radius: var(--button-radius);
+    border: 1.5px solid var(--border);
+    font-size: 1.08rem;
+    font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+    background: #f7fafc;
+    margin-bottom: 0.7em;
+    font-weight: 400;
+    color: #23395d;
+    transition: border 0.18s;
+}
+.login-form input[type="text"]:focus,
+.login-form input[type="password"]:focus,
+.login-form input[type="email"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: #f0fdfa;
+}
+.login-form .login-btn {
+    background: var(--button-bg);
+    color: var(--button-color);
+    border: none;
+    border-radius: var(--button-radius);
+    padding: 0.7em 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 0.5em;
+    transition: background 0.18s;
+    width: 100%;
+    letter-spacing: 1px;
+}
+.login-form .login-btn:hover {
+    background: #38b2ac;
+    color: #fff;
+}
+.login-error {
+    color: #e53e3e;
+    font-size: 0.98em;
+    margin-bottom: 0.5em;
+    display: none;
+}
+@media (max-width: 500px) {
+    .login-container {
+        padding: 1.2rem 0.5rem;
+    }
+}
