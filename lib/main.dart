@@ -59,12 +59,18 @@ class SkillHiveApp extends StatelessWidget {
         '/shop': (context) => ShopScreen(),
         '/main': (context) => MainScreen(),
         '/profile': (context) => ProfileScreen(),
-        '/tutor_session':
-            (context) => TutorSessionScreen(
-              sessionInfo: mockSessionInfo,
-              feedbacks: mockFeedbacks,
-              tutor: mockTutor,
+        '/tutor_session': (context) {
+          // Retrieve sessionId from shared preferences or pass via arguments
+          return FutureBuilder<String?>(
+            future: SharedPreferences.getInstance().then(
+              (prefs) => prefs.getString('current_session_id'),
             ),
+            builder: (context, snapshot) {
+              final sessionId = snapshot.data ?? '';
+              return TutorSessionScreen(sessionId: sessionId);
+            },
+          );
+        },
         '/notifications': (context) => const NotificationScreen(),
         '/leaderboard': (context) => const LeaderboardScreen(),
         '/hivecart': (context) => HiveCartScreen(),

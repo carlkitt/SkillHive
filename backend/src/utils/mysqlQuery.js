@@ -1,7 +1,17 @@
+require('dotenv').config();
+
 // =======================
 // MySQL Query Library
 // =======================
 const mysql = require('mysql');
+
+// Create a shared pool instance using environment variables
+const pool = mysql.createPool({
+    host: process.env.DB_HOST,
+    user: 'root',
+    password: process.env.DB_PASSWORD,
+    database: 'skillhivedb'
+});
 
 /**
  * Create a MySQL connection pool
@@ -29,5 +39,6 @@ function query(pool, sql, params = []) {
 
 module.exports = {
     createPool,
-    query
+    query,
+    pool
 };

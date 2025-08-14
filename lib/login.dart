@@ -45,7 +45,8 @@ class SkillHiveApp extends StatelessWidget {
         '/shop': (context) => ShopScreen(),
         '/main': (context) => MainScreen(),
         '/profile': (context) => ProfileScreen(),
-        '/tutor_session': (context) => TutorSessionScreen(tutor: null),
+        '/tutor_session':
+            (context) => TutorSessionScreen(sessionId: 'sample-session-id'),
         '/register': (context) => const RegisterScreen(),
       },
     );

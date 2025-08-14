@@ -2,6 +2,16 @@ const express = require('express');
 const router = express.Router();
 const users = require('../models/user');
 
+// GET /api/user - return all users
+router.get('/', async (req, res) => {
+  try {
+    const allUsers = await users.getAllUsers();
+    res.json(allUsers);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /api/user/:user_id/stats
 router.get('/:user_id/stats', async (req, res) => {
   const { user_id } = req.params;

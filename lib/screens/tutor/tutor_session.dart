@@ -2,26 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:skillhive/models/tutor.dart';
 import 'package:skillhive/models/feedback.dart';
 import 'package:skillhive/models/session_info.dart';
+import 'package:skillhive/api/fetch_session_info.dart';
+import 'package:skillhive/api/fetch_tutor_and_feedback.dart';
 import 'package:skillhive/models/available_time.dart';
 import 'package:skillhive/widgets/tutor/available_time_card.dart';
 import '../cart/book_session_sheet.dart';
 import 'package:skillhive/screens/tutor/screen_reviews.dart';
 
-class TutorSessionScreen extends StatelessWidget {
-  final SessionInfo? sessionInfo;
-  final List<FeedbackModel>? feedbacks;
-  final Tutor? tutor;
+class TutorSessionScreen extends StatefulWidget {
+  final String sessionId;
   final String reviewsTitle;
   final String requestSessionPrice;
 
   const TutorSessionScreen({
     Key? key,
-    this.sessionInfo,
-    this.feedbacks,
-    this.tutor,
+    required this.sessionId,
     this.reviewsTitle = "Other Session Reviews of Forager Bee",
     this.requestSessionPrice = '₱50',
   }) : super(key: key);
+
+  @override
+  State<TutorSessionScreen> createState() => _TutorSessionScreenState();
+}
+
+class _TutorSessionScreenState extends State<TutorSessionScreen> {
+  late Future<Map<String, dynamic>> _screenDataFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _screenDataFuture = _fetchScreenData(widget.sessionId);
+  }
+
+  Future<Map<String, dynamic>> _fetchScreenData(String sessionId) async {
+    // 1. Fetch session info
+    final sessionInfo = await fetchSessionInfo(sessionId);
+    // 2. Fetch tutor info using tutor_id from session
+    final tutorId = sessionInfo.tutorId;
+    final tutor = await fetchTutorInfo(tutorId);
+    // 3. Fetch feedbacks for this session and tutor
+    final feedbacks = await fetchFeedbacks(sessionId, tutorId);
+    return {'sessionInfo': sessionInfo, 'tutor': tutor, 'feedbacks': feedbacks};
+  }
 
   Widget _buildBackIcon(BuildContext context) {
     return Padding(
@@ -45,6 +67,13 @@ class TutorSessionScreen extends StatelessWidget {
   }
 
   Widget _buildFeedbackCard(FeedbackModel feedback) {
+    // Debug print to diagnose feedback fields and types
+    print(
+      'FEEDBACK DEBUG: name=${feedback.name} rating=${feedback.rating} (${feedback.rating.runtimeType}) helpfulCount=${feedback.helpfulCount} (${feedback.helpfulCount.runtimeType}) comment=${feedback.comment} tutorId=${feedback.tutorId} sessionId=${feedback.sessionId}',
+    );
+    int ratingInt = feedback.rating.floor();
+    if (ratingInt < 0) ratingInt = 0;
+    if (ratingInt > 5) ratingInt = 5;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       elevation: 1,
@@ -92,7 +121,7 @@ class TutorSessionScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Row(
                             children: List.generate(
-                              feedback.rating,
+                              ratingInt,
                               (index) => const Icon(
                                 Icons.hive,
                                 color: Colors.amber,
@@ -142,535 +171,550 @@ class TutorSessionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tutor == null || feedbacks == null || sessionInfo == null) {
-      return Scaffold(
-        body: Center(child: Text('Missing data for tutor/session/reviews')),
-      );
-    }
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            color: Colors.yellow[700],
-            height: 80,
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _buildBackIcon(context),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _screenDataFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        } else if (snapshot.hasError) {
+          return Center(child: Text('Error: \\${snapshot.error}'));
+        }
+        final sessionInfo = snapshot.data!['sessionInfo'] as SessionInfo;
+        final tutor = snapshot.data!['tutor'] as Tutor;
+        final feedbacks = snapshot.data!['feedbacks'] as List<FeedbackModel>;
+        final reviewsTitle = widget.reviewsTitle;
+        return Scaffold(
+          backgroundColor: Colors.white,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                color: Colors.yellow[700],
+                height: 80,
+                child: Stack(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildBackIcon(context),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSkillImage(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              sessionInfo!.price,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              sessionInfo!.title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              tutor!.availableDays.join(', '),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Colors.black54,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Spacer(),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              sessionInfo!.successfulSessions.toString(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              'Successful\nSessions',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.black54,
-                              ),
-                              textAlign: TextAlign.right,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          sessionInfo!.rating.toString(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Row(
-                          children: List.generate(
-                            5,
-                            (index) => Icon(
-                              Icons.hive,
-                              color:
-                                  index < sessionInfo!.rating.floor()
-                                      ? Colors.amber
-                                      : Colors.grey[300],
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Session Ratings (${sessionInfo!.ratingCount})',
-                          style: const TextStyle(fontSize: 15),
-                        ),
-                        const Spacer(),
-                        GestureDetector(
-                          onTap: () {},
-                          child: Row(
-                            children: const [
-                              Text(
-                                'View All',
-                                style: TextStyle(
-                                  color: Colors.black87,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Icon(Icons.chevron_right, size: 20),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  for (final f in feedbacks!.where(
-                    (f) =>
-                        f.tutorId == tutor!.id &&
-                        f.sessionId == sessionInfo!.id,
-                  ))
-                    _buildFeedbackCard(f),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: Container(
-                      color: Colors.grey[100],
-                      child: Row(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(left: 16.0),
-                            child: Text(
-                              reviewsTitle,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
-                                fontSize: 15,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.chevron_right,
-                              color: Colors.black87,
-                            ),
-                            onPressed: () {
-                              final tutorSessionReviews =
-                                  feedbacks!
-                                      .where(
-                                        (f) =>
-                                            f.tutorId == tutor!.id &&
-                                            f.sessionId == sessionInfo!.id,
-                                      )
-                                      .toList();
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder:
-                                      (context) => ScreenReviews(
-                                        reviews: tutorSessionReviews,
-                                      ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12.0,
-                      vertical: 6,
-                    ),
-                    child: Card(
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Padding(
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSkillImage(),
+                      Padding(
                         padding: const EdgeInsets.symmetric(
-                          vertical: 10,
-                          horizontal: 12,
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                         child: Row(
                           children: [
-                            Stack(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.yellow,
-                                      width: 3,
-                                    ),
-                                  ),
-                                  child: CircleAvatar(
-                                    radius: 28,
-                                    backgroundColor: Colors.grey,
-                                    backgroundImage:
-                                        tutor!.profileUrl.isNotEmpty
-                                            ? NetworkImage(tutor!.profileUrl)
-                                            : null,
-                                    child:
-                                        tutor!.profileUrl.isEmpty
-                                            ? const Icon(
-                                              Icons.person,
-                                              color: Colors.white,
-                                              size: 36,
-                                            )
-                                            : null,
+                                Text(
+                                  sessionInfo.price,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 18,
                                   ),
                                 ),
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.yellow[700],
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: 2,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.all(4),
-                                    child: const Icon(
-                                      Icons.verified,
-                                      color: Colors.black,
-                                      size: 16,
-                                    ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  sessionInfo.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: 15,
                                   ),
                                 ),
-                                Positioned(
-                                  top: 0,
-                                  right: 0,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.yellow[700],
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    child: Text(
-                                      tutor!.status,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 10,
-                                        color: Colors.black,
-                                      ),
-                                    ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  tutor.availableDays.join(', '),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.black54,
+                                    fontStyle: FontStyle.italic,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    tutor!.fullname,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: Colors.black,
-                                    ),
+                            const Spacer(),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  sessionInfo.successfulSessions.toString(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 18,
                                   ),
-                                  const SizedBox(height: 2),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Successful\nSessions',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.black54,
+                                  ),
+                                  textAlign: TextAlign.right,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              sessionInfo.rating.toString(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Row(
+                              children: List.generate(
+                                5,
+                                (index) => Icon(
+                                  Icons.hive,
+                                  color:
+                                      index < sessionInfo.rating.floor()
+                                          ? Colors.amber
+                                          : Colors.grey[300],
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Session Ratings (${sessionInfo.ratingCount})',
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                            const Spacer(),
+                            GestureDetector(
+                              onTap: () {},
+                              child: Row(
+                                children: const [
                                   Text(
-                                    tutor!.course,
-                                    style: const TextStyle(
-                                      fontSize: 13,
+                                    'View All',
+                                    style: TextStyle(
                                       color: Colors.black87,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          children: [
-                                            Text(
-                                              tutor!.totalRating.toString(),
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 15,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            const Text(
-                                              "Rating",
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: Colors.black54,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Column(
-                                          children: [
-                                            Text(
-                                              tutor!.totalSessions.toString(),
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 15,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            const Text(
-                                              "Sessions",
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: Colors.black54,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Column(
-                                          children: [
-                                            Text(
-                                              tutor!.chatResponse,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 15,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            const Text(
-                                              "Chat Response",
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: Colors.black54,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                  Icon(Icons.chevron_right, size: 20),
                                 ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        height: 60,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Colors.black12, width: 1)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 1,
-              child: InkWell(
-                onTap: () {},
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Stack(
-                      children: [
-                        const Icon(
-                          Icons.bug_report,
-                          color: Colors.green,
-                          size: 26,
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.yellow[700],
-                              shape: BoxShape.circle,
-                            ),
-                            padding: const EdgeInsets.all(2),
-                            child: const Icon(
-                              Icons.message,
-                              size: 12,
-                              color: Colors.black,
-                            ),
+                      const SizedBox(height: 4),
+                      for (final f in feedbacks.where(
+                        (f) =>
+                            f.tutorId == tutor.id &&
+                            f.sessionId == sessionInfo.id,
+                      ))
+                        _buildFeedbackCard(f),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Container(
+                          color: Colors.grey[100],
+                          child: Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(left: 16.0),
+                                child: Text(
+                                  reviewsTitle,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: 15,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.chevron_right,
+                                  color: Colors.black87,
+                                ),
+                                onPressed: () {
+                                  final tutorSessionReviews =
+                                      feedbacks
+                                          .where(
+                                            (f) =>
+                                                f.tutorId == tutor.id &&
+                                                f.sessionId == sessionInfo.id,
+                                          )
+                                          .toList();
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder:
+                                          (context) => ScreenReviews(
+                                            reviews: tutorSessionReviews,
+                                          ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      "Start the Buzz",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.green,
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 1,
-              child: InkWell(
-                onTap: () {},
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        const Icon(
-                          Icons.shopping_cart,
-                          color: Colors.green,
-                          size: 26,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12.0,
+                          vertical: 6,
                         ),
-                        Positioned(
-                          right: 2,
-                          top: 2,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.yellow[700],
-                              shape: BoxShape.circle,
+                        child: Card(
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 12,
                             ),
-                            padding: const EdgeInsets.all(2),
-                            child: const Icon(
-                              Icons.hive,
-                              size: 12,
-                              color: Colors.black,
+                            child: Row(
+                              children: [
+                                Stack(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.yellow,
+                                          width: 3,
+                                        ),
+                                      ),
+                                      child: CircleAvatar(
+                                        radius: 28,
+                                        backgroundColor: Colors.grey,
+                                        backgroundImage:
+                                            tutor.profileUrl.isNotEmpty
+                                                ? NetworkImage(tutor.profileUrl)
+                                                : null,
+                                        child:
+                                            tutor.profileUrl.isEmpty
+                                                ? const Icon(
+                                                  Icons.person,
+                                                  color: Colors.white,
+                                                  size: 36,
+                                                )
+                                                : null,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      bottom: 0,
+                                      left: 0,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.yellow[700],
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.all(4),
+                                        child: const Icon(
+                                          Icons.verified,
+                                          color: Colors.black,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 0,
+                                      right: 0,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.yellow[700],
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        child: Text(
+                                          tutor.status,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 10,
+                                            color: Colors.black,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tutor.fullname,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        tutor.course,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  tutor.totalRating.toString(),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                const Text(
+                                                  "Rating",
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.black54,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  tutor.totalSessions
+                                                      .toString(),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                const Text(
+                                                  "Sessions",
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.black54,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  tutor.chatResponse,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                const Text(
+                                                  "Chat Response",
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.black54,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      "Catch the Skill!",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.green,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: InkWell(
-                onTap: () {
-                  showBookSessionSheet(context, {
-                    'sessionName': sessionInfo!.title,
-                    'tutorName': tutor!.fullname,
-                    'price': sessionInfo!.price.replaceFirst('₱', ''),
-                    'image':
-                        tutor!.profileUrl.isNotEmpty ? tutor!.profileUrl : null,
-                  });
-                },
-                child: Container(
-                  color: Colors.orange[700],
-                  height: double.infinity,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text(
-                        "Request Session",
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        sessionInfo!.price,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+            ],
+          ),
+          bottomNavigationBar: Container(
+            height: 60,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Colors.black12, width: 1)),
             ),
-          ],
-        ),
-      ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 1,
+                  child: InkWell(
+                    onTap: () {},
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Stack(
+                          children: [
+                            const Icon(
+                              Icons.bug_report,
+                              color: Colors.green,
+                              size: 26,
+                            ),
+                            Positioned(
+                              right: 0,
+                              top: 0,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.yellow[700],
+                                  shape: BoxShape.circle,
+                                ),
+                                padding: const EdgeInsets.all(2),
+                                child: const Icon(
+                                  Icons.message,
+                                  size: 12,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          "Start the Buzz",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.green,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: InkWell(
+                    onTap: () {},
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            const Icon(
+                              Icons.shopping_cart,
+                              color: Colors.green,
+                              size: 26,
+                            ),
+                            Positioned(
+                              right: 2,
+                              top: 2,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.yellow[700],
+                                  shape: BoxShape.circle,
+                                ),
+                                padding: const EdgeInsets.all(2),
+                                child: const Icon(
+                                  Icons.hive,
+                                  size: 12,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          "Catch the Skill!",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.green,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: InkWell(
+                    onTap: () {
+                      showBookSessionSheet(context, {
+                        'sessionName': sessionInfo.title,
+                        'tutorName': tutor.fullname,
+                        'price': sessionInfo.price.replaceFirst('₱', ''),
+                        'image':
+                            tutor.profileUrl.isNotEmpty
+                                ? tutor.profileUrl
+                                : null,
+                      });
+                    },
+                    child: Container(
+                      color: Colors.orange[700],
+                      height: double.infinity,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            "Request Session",
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            sessionInfo.price,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

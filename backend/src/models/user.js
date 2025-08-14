@@ -64,7 +64,15 @@ async function getUserStatsById(userId) {
   }
 }
 
+async function getAllUsers() {
+  // Use your DB connection to fetch all users
+  const [rows] = await pool.query('SELECT * FROM users');
+  return rows;
+}
+
+
 module.exports = {
+  getAllUsers,
   getUsers,
   findUserByCredentials,
   getUserStatsById,

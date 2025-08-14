@@ -91,7 +91,7 @@ class TutorSessionScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Row(
                             children: List.generate(
-                              feedback.rating,
+                              feedback.rating.toInt(),
                               (index) => const Icon(
                                 Icons.hive,
                                 color: Colors.amber,
