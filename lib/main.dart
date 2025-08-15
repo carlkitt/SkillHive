@@ -33,7 +33,24 @@ void main() async {
   print("Loaded .env file successfully.");
   WidgetsFlutterBinding.ensureInitialized();
   final initialRoute = await getInitialRoute() ?? '/login';
-  runApp(SkillHiveApp(initialRoute: initialRoute));
+
+  // Print and capture Flutter errors with stack traces
+  FlutterError.onError = (details) {
+    FlutterError.dumpErrorToConsole(details);
+    // Also print exception and stack for visibility
+    print('FLUTTER ERROR: ' + details.exceptionAsString());
+    if (details.stack != null) print(details.stack);
+  };
+
+  runZonedGuarded(
+    () {
+      runApp(SkillHiveApp(initialRoute: initialRoute));
+    },
+    (error, stack) {
+      print('UNCAUGHT ZONE ERROR: $error');
+      print(stack);
+    },
+  );
 }
 
 class SkillHiveApp extends StatelessWidget {
@@ -67,7 +84,12 @@ class SkillHiveApp extends StatelessWidget {
             ),
             builder: (context, snapshot) {
               final sessionId = snapshot.data ?? '';
-              return TutorSessionScreen(sessionId: sessionId);
+              // Defensive: If sessionId is a list, use the first item
+              final safeSessionId =
+                  sessionId is List && sessionId.isNotEmpty
+                      ? sessionId[0].toString()
+                      : sessionId.toString();
+              return TutorSessionScreen(sessionId: safeSessionId);
             },
           );
         },

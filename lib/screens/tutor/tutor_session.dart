@@ -35,13 +35,109 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
   }
 
   Future<Map<String, dynamic>> _fetchScreenData(String sessionId) async {
-    // 1. Fetch session info
-    final sessionInfo = await fetchSessionInfo(sessionId);
-    // 2. Fetch tutor info using tutor_id from session
-    final tutorId = sessionInfo.tutorId;
-    final tutor = await fetchTutorInfo(tutorId);
-    // 3. Fetch feedbacks for this session and tutor
-    final feedbacks = await fetchFeedbacks(sessionId, tutorId);
+    // Helper to create a safe default Tutor
+    Tutor _defaultTutor() => Tutor(
+      id: '',
+      profileUrl: '',
+      status: '',
+      fullname: '',
+      course: '',
+      totalRating: 0.0,
+      totalSessions: 0,
+      chatResponse: '',
+      availableDays: <String>[],
+    );
+
+    // Defensive fetching with detailed logs to diagnose type issues
+    SessionInfo sessionInfo = SessionInfo(
+      id: '',
+      price: '₱0',
+      title: '',
+      successfulSessions: 0,
+      rating: 0.0,
+      ratingCount: 0,
+      tutorId: '',
+    );
+
+    Tutor tutor = _defaultTutor();
+    List<FeedbackModel> feedbacks = <FeedbackModel>[];
+
+    try {
+      final raw = await fetchSessionRaw(sessionId);
+      print('SESSION RAW in _fetchScreenData: $raw');
+      // Use embedded tutor info if available
+      final embeddedTutorUserId =
+          (raw['tutor_user_id'] ?? raw['tutor_userid'] ?? raw['tutor_id'])
+              ?.toString() ??
+          '';
+      final embeddedTutorFullName =
+          (raw['tutor_full_name'] ??
+                  raw['tutorFullName'] ??
+                  raw['tutor_fullname'])
+              ?.toString() ??
+          '';
+      final embeddedTutorProfile =
+          (raw['tutor_profile_url'] ??
+                  raw['tutor_profileUrl'] ??
+                  raw['tutor_profile'])
+              ?.toString() ??
+          '';
+
+      // Construct sessionInfo from raw
+      final session = SessionInfo.fromJson({
+        'id': (raw['id'] ?? raw['session_id'] ?? '').toString(),
+        'price': (raw['price'] ?? '').toString(),
+        'title': (raw['title'] ?? '').toString(),
+        'successfulSessions':
+            int.tryParse((raw['successful_sessions'] ?? '').toString()) ?? 0,
+        'rating': double.tryParse((raw['rating'] ?? '').toString()) ?? 0.0,
+        'ratingCount':
+            int.tryParse((raw['rating_count'] ?? '').toString()) ?? 0,
+        'tutorId': (raw['tutor_id'] ?? raw['tutor_user_id'] ?? '').toString(),
+      });
+      sessionInfo = session;
+
+      // Always use embedded tutor data when available. Do NOT call /api/user/:id as a fallback.
+      if (embeddedTutorUserId.isNotEmpty) {
+        print(
+          'Using embedded tutor data from session response: id=$embeddedTutorUserId name=$embeddedTutorFullName',
+        );
+        tutor = Tutor.fromJson({
+          'user_id': embeddedTutorUserId,
+          'full_name': embeddedTutorFullName,
+          'profile_pic_url': embeddedTutorProfile,
+        });
+      } else {
+        // No embedded tutor data; use safe default tutor (do not call external API)
+        print(
+          'No embedded tutor data in session response; using default tutor.',
+        );
+        tutor = _defaultTutor();
+      }
+    } catch (e, st) {
+      print('ERROR fetching session/tutor data: $e');
+      print(st);
+      // keep defaults
+    }
+
+    try {
+      // Only fetch feedbacks when we have a valid tutor id to avoid 404 calls
+      if (tutor.id.isNotEmpty) {
+        final fetchedFeedbacks = await fetchFeedbacks(sessionInfo.id, tutor.id);
+        print(
+          'FETCHED feedbacks runtimeType=${fetchedFeedbacks.runtimeType} length=${fetchedFeedbacks.length}',
+        );
+        feedbacks = fetchedFeedbacks;
+      } else {
+        print('Skipping feedback fetch because tutor.id is empty');
+        feedbacks = <FeedbackModel>[];
+      }
+    } catch (e, st) {
+      print('ERROR fetching feedbacks: $e');
+      print(st);
+      feedbacks = <FeedbackModel>[];
+    }
+
     return {'sessionInfo': sessionInfo, 'tutor': tutor, 'feedbacks': feedbacks};
   }
 

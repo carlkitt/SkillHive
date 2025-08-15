@@ -1,24 +1,83 @@
 class Tutor {
   factory Tutor.fromJson(Map<String, dynamic> json) {
+    String getString(List<String> keys) {
+      for (final k in keys) {
+        if (json.containsKey(k) && json[k] != null) return json[k].toString();
+      }
+      return '';
+    }
+
+    double getDouble(List<String> keys) {
+      for (final k in keys) {
+        if (!json.containsKey(k) || json[k] == null) continue;
+        final v = json[k];
+        if (v is num) return v.toDouble();
+        final parsed = double.tryParse(v.toString());
+        if (parsed != null) return parsed;
+      }
+      return 0.0;
+    }
+
+    int getInt(List<String> keys) {
+      for (final k in keys) {
+        if (!json.containsKey(k) || json[k] == null) continue;
+        final v = json[k];
+        if (v is int) return v;
+        if (v is num) return v.toInt();
+        final parsed = int.tryParse(v.toString());
+        if (parsed != null) return parsed;
+      }
+      return 0;
+    }
+
+    List<String> getList(List<String> keys) {
+      for (final k in keys) {
+        if (!json.containsKey(k) || json[k] == null) continue;
+        final v = json[k];
+        if (v is List) return v.map((e) => e.toString()).toList();
+        if (v is String)
+          return v
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList();
+      }
+      return <String>[];
+    }
+
     return Tutor(
-      id: json['id']?.toString() ?? '',
-      profileUrl: json['profileUrl'] ?? '',
-      status: json['status'] ?? '',
-      fullname: json['fullname'] ?? '',
-      course: json['course'] ?? '',
-      totalRating:
-          (json['totalRating'] is num)
-              ? (json['totalRating'] as num).toDouble()
-              : double.tryParse(json['totalRating']?.toString() ?? '0') ?? 0.0,
-      totalSessions:
-          int.tryParse(json['totalSessions']?.toString() ?? '0') ?? 0,
-      chatResponse: json['chatResponse']?.toString() ?? '',
-      availableDays:
-          (json['availableDays'] is List)
-              ? List<String>.from(json['availableDays'])
-              : (json['availableDays']?.toString().split(',') ?? []),
+      id: getString(['id', 'user_id', 'userId']),
+      profileUrl: getString([
+        'profileUrl',
+        'profile_pic_url',
+        'profile_pic',
+        'profile_picture',
+        'profile_picture_url',
+      ]),
+      status: getString(['status', 'STATUS']),
+      fullname: getString([
+        'fullname',
+        'full_name',
+        'fullName',
+        'name',
+        'full-name',
+      ]),
+      course: getString(['course']),
+      totalRating: getDouble(['totalRating', 'rating', 'total_rating']),
+      totalSessions: getInt([
+        'totalSessions',
+        'successful_sessions',
+        'total_sessions',
+      ]),
+      chatResponse: getString(['chatResponse', 'chat_response']),
+      availableDays: getList([
+        'availableDays',
+        'available_days',
+        'available_days_list',
+      ]),
     );
   }
+
   final String id;
   final String profileUrl;
   final String status;

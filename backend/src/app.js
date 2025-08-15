@@ -37,6 +37,7 @@ const paymongoRoutes = require('./routes/paymongo');
 const inventoryRoutes = require('./routes/inventory');
 const sessionsRoutes = require('./routes/sessions');
 //const availableTimeRoutes = require('./availableTimeRoutes');
+const feedbackRoutes = require('./routes/feedback');
 
 // =======================
 // App Setup
@@ -57,6 +58,7 @@ app.use('/api/shop', shopRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/user', pointsRoutes);
 //app.use('/api', availableTimeRoutes);
+app.use('/api/feedback', feedbackRoutes);
 
 // =======================
 // Server Start

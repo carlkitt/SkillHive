@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:skillhive/data/mock_data.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/models/session_info.dart';
+import 'package:skillhive/screens/tutor/tutor_session.dart';
 import 'dart:convert';
 
 class SkillsSection extends StatelessWidget {
@@ -28,19 +30,21 @@ class SkillsSection extends StatelessWidget {
           orElse: () => null,
         );
         return {
-          'sessionId': item['session_id'],
-          'title': item['title'],
-          'price': '₱${item['price']}',
-          'tutorId': item['tutor_id'].toString(),
+          'sessionId': (item['id'] ?? item['session_id'] ?? '').toString(),
+          'title': (item['title'] ?? '').toString(),
+          'price': '₱${item['price']?.toString() ?? ''}',
+          'tutorId': (item['tutor_id'] ?? '').toString(),
           'tutor':
               tutorObj != null
-                  ? tutorObj['full_name']
-                  : item['tutor_id'].toString(),
+                  ? (tutorObj['full_name'] ?? '').toString()
+                  : (item['tutor_id'] ?? '').toString(),
           'image': 'assets/images/mainpage_pictures/place_holder.png',
-          'skillTag': item['skill_tag'],
-          'successfulSessions': item['successful_sessions'],
-          'rating': item['rating'],
-          'ratingCount': item['rating_count'],
+          'skillTag': (item['skill_tag'] ?? '').toString(),
+          'successfulSessions':
+              int.tryParse(item['successful_sessions']?.toString() ?? '') ?? 0,
+          'rating': double.tryParse(item['rating']?.toString() ?? '') ?? 0.0,
+          'ratingCount':
+              int.tryParse(item['rating_count']?.toString() ?? '') ?? 0,
         };
       }).toList();
     } else {
@@ -113,14 +117,17 @@ class SkillsSection extends StatelessWidget {
                                     f.sessionId == sessionId,
                               )
                               .toList();
-                      Navigator.pushNamed(
+                      Navigator.push(
                         context,
-                        '/tutor_session',
-                        arguments: {
-                          'tutor': selectedTutor,
-                          'sessionId': sessionId,
-                          'feedbacks': selectedFeedbacks,
-                        },
+                        MaterialPageRoute(
+                          builder:
+                              (context) => TutorSessionScreen(
+                                sessionId: sessionId,
+                                reviewsTitle:
+                                    'Other Session Reviews of Forager Bee',
+                                requestSessionPrice: skill['price'] ?? '₱50',
+                              ),
+                        ),
                       );
                     },
                   );

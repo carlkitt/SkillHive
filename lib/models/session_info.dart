@@ -19,17 +19,22 @@ class SessionInfo {
 
   factory SessionInfo.fromJson(Map<String, dynamic> json) {
     return SessionInfo(
-      id: json['id']?.toString() ?? '',
-      price: json['price']?.toString() ?? '',
-      title: json['title']?.toString() ?? '',
+      id: (json['id'] ?? json['session_id'] ?? '').toString(),
+      price: (json['price'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
       successfulSessions:
-          int.tryParse(json['successfulSessions']?.toString() ?? '0') ?? 0,
-      rating:
-          (json['rating'] is num)
-              ? (json['rating'] as num).toDouble()
-              : double.tryParse(json['rating']?.toString() ?? '0') ?? 0.0,
-      ratingCount: int.tryParse(json['ratingCount']?.toString() ?? '0') ?? 0,
-      tutorId: json['tutorId']?.toString() ?? '',
+          int.tryParse(
+            (json['successfulSessions'] ?? json['successful_sessions'] ?? '')
+                .toString(),
+          ) ??
+          0,
+      rating: double.tryParse((json['rating'] ?? '').toString()) ?? 0.0,
+      ratingCount:
+          int.tryParse(
+            (json['ratingCount'] ?? json['rating_count'] ?? '').toString(),
+          ) ??
+          0,
+      tutorId: (json['tutorId'] ?? json['tutor_id'] ?? '').toString(),
     );
   }
 }

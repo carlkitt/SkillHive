@@ -12,6 +12,19 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET /api/user/:id - return single user
+router.get('/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const user = await users.getUserById(id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json(user);
+  } catch (err) {
+    console.error('Error fetching user by id:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // GET /api/user/:user_id/stats
 router.get('/:user_id/stats', async (req, res) => {
   const { user_id } = req.params;

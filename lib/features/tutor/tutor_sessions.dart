@@ -44,6 +44,10 @@ class TutorSessionScreen extends StatelessWidget {
   }
 
   Widget _buildFeedbackCard(FeedbackModel feedback) {
+    final ratingInt =
+        feedback.rating is num
+            ? (feedback.rating as num).floor().clamp(0, 5)
+            : int.tryParse(feedback.rating.toString())?.clamp(0, 5) ?? 0;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       elevation: 1,
@@ -91,7 +95,7 @@ class TutorSessionScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Row(
                             children: List.generate(
-                              feedback.rating.toInt(),
+                              ratingInt,
                               (index) => const Icon(
                                 Icons.hive,
                                 color: Colors.amber,
