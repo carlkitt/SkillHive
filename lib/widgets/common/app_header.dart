@@ -7,6 +7,9 @@ class AppHeader extends StatelessWidget {
   final VoidCallback? onCartTap;
   final VoidCallback? onSearchTap;
   final VoidCallback? onSearchSubmitted;
+  final String? profileUrl;
+  final String? borderUrl;
+  final String? badgeUrl;
 
   const AppHeader({
     Key? key,
@@ -15,7 +18,19 @@ class AppHeader extends StatelessWidget {
     this.onCartTap,
     this.onSearchTap,
     this.onSearchSubmitted,
+    this.profileUrl,
+    this.borderUrl,
+    this.badgeUrl,
   }) : super(key: key);
+
+  // Replace simple network check with a helper that mirrors ProfileScreen logic
+  ImageProvider _imageProvider(String? s, String fallback) {
+    if (s != null && s.isNotEmpty && s != 'NULL') {
+      if (s.startsWith('http')) return NetworkImage(s);
+      return AssetImage(s) as ImageProvider;
+    }
+    return AssetImage(fallback) as ImageProvider;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,29 +51,43 @@ class AppHeader extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   image: DecorationImage(
-                    image: AssetImage(
-                      learnerProfileBorder, // <-- Use centralized border
-                    ),
+                    image: _imageProvider(borderUrl, learnerProfileBorder),
                     fit: BoxFit.cover,
                   ),
                 ),
                 child: CircleAvatar(
                   radius: 24,
-                  backgroundImage: AssetImage(
+                  backgroundImage: _imageProvider(
+                    profileUrl,
                     learnerProfilePicture,
-                  ), // <-- Use centralized profile picture
+                  ),
                   backgroundColor: Colors.yellow,
-                  // Optionally, fallback to icon if image is not available
-                  // child: Icon(Icons.person, size: 28, color: Colors.black),
                 ),
               ),
               Positioned(
                 top: 0,
                 right: 0,
-                child: Image.asset(
-                  learnerBadge, // <-- Use centralized badge
-                  width: 16,
-                  height: 16,
+                child: Builder(
+                  builder: (context) {
+                    final s = badgeUrl;
+                    if (s != null && s.isNotEmpty && s != 'NULL') {
+                      if (s.startsWith('http')) {
+                        return Image.network(
+                          s,
+                          width: 16,
+                          height: 16,
+                          errorBuilder:
+                              (context, error, stackTrace) => Image.asset(
+                                learnerBadge,
+                                width: 16,
+                                height: 16,
+                              ),
+                        );
+                      }
+                      return Image.asset(s, width: 16, height: 16);
+                    }
+                    return Image.asset(learnerBadge, width: 16, height: 16);
+                  },
                 ),
               ),
             ],

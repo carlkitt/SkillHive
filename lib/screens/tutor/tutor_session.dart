@@ -8,6 +8,7 @@ import 'package:skillhive/models/available_time.dart';
 import 'package:skillhive/widgets/tutor/available_time_card.dart';
 import '../cart/book_session_sheet.dart';
 import 'package:skillhive/screens/tutor/screen_reviews.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class TutorSessionScreen extends StatefulWidget {
   final String sessionId;
@@ -265,6 +266,31 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
     );
   }
 
+  // Helper to return the correct ImageProvider for a profile value
+  ImageProvider<Object>? _profileImageProvider(String? s) {
+    if (s == null) return null;
+    final v = s.toString();
+    if (v.isEmpty || v == 'NULL') return null;
+    // If it references a bundled asset, return an AssetImage
+    final assetIndex = v.indexOf('assets/');
+    if (assetIndex != -1) {
+      return AssetImage(v.substring(assetIndex));
+    }
+    if (v.startsWith('http://') || v.startsWith('https://')) {
+      return NetworkImage(v);
+    }
+    if (v.startsWith('/')) {
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final trimmedBase =
+          base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+      return NetworkImage('$trimmedBase$v');
+    }
+    // treat as filename stored on server
+    final base = dotenv.env['API_BASE_URL'] ?? '';
+    final sep = base.endsWith('/') ? '' : '/';
+    return NetworkImage('$base$sep$v');
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
@@ -279,6 +305,16 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
         final tutor = snapshot.data!['tutor'] as Tutor;
         final feedbacks = snapshot.data!['feedbacks'] as List<FeedbackModel>;
         final reviewsTitle = widget.reviewsTitle;
+        // Debug: log tutor profile url and what provider will be used
+        try {
+          final prov = _profileImageProvider(tutor.profileUrl);
+          print(
+            'TUTOR_PROFILE_DEBUG: profileUrl="${tutor.profileUrl}" provider=${prov?.runtimeType ?? 'null'}',
+          );
+        } catch (e, st) {
+          print('TUTOR_PROFILE_DEBUG: error computing provider: $e');
+          print(st);
+        }
         return Scaffold(
           backgroundColor: Colors.white,
           body: Column(
@@ -500,12 +536,14 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                                       child: CircleAvatar(
                                         radius: 28,
                                         backgroundColor: Colors.grey,
-                                        backgroundImage:
-                                            tutor.profileUrl.isNotEmpty
-                                                ? NetworkImage(tutor.profileUrl)
-                                                : null,
+                                        backgroundImage: _profileImageProvider(
+                                          tutor.profileUrl,
+                                        ),
                                         child:
-                                            tutor.profileUrl.isEmpty
+                                            _profileImageProvider(
+                                                      tutor.profileUrl,
+                                                    ) ==
+                                                    null
                                                 ? const Icon(
                                                   Icons.person,
                                                   color: Colors.white,

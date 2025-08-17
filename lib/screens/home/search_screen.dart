@@ -4,7 +4,11 @@ import '/widgets/common/app_bottom_nav.dart';
 import '/widgets/home/search_results.dart';
 import '/widgets/home/search_suggestions.dart';
 import 'package:skillhive/data/search_mock_data.dart'; // <-- Add this import
-import 'package:skillhive/screens/cart/hivecart_screen.dart'; // <-- Add this import
+import 'package:skillhive/data/learner_profile.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({Key? key}) : super(key: key);
@@ -18,6 +22,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<Map<String, String>> _searchResults = [];
   List<String> _suggestions = [];
+  late Future<Map<String, String>> _headerUrlsFuture;
 
   @override
   void initState() {
@@ -26,6 +31,36 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchController.addListener(() {
       _onSearchChanged(_searchController.text);
     });
+    _headerUrlsFuture = _loadHeaderImages();
+  }
+
+  Future<Map<String, String>> _loadHeaderImages() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('user_id');
+      if (userId == null || userId.isEmpty) return {};
+      final resp = await http.get(
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId'),
+      );
+      if (resp.statusCode == 200) {
+        final decoded = jsonDecode(resp.body);
+        final user =
+            (decoded is Map && decoded.containsKey('user'))
+                ? decoded['user']
+                : decoded;
+        return {
+          'profileUrl':
+              (user['profile_pic_url'] ?? user['profile_pic'] ?? '').toString(),
+          'borderUrl':
+              (user['profile_border_url'] ?? user['profile_border'] ?? '')
+                  .toString(),
+          'badgeUrl': (user['badge_url'] ?? user['badge'] ?? '').toString(),
+        };
+      }
+    } catch (e) {
+      // ignore and fall back to assets
+    }
+    return {};
   }
 
   void _onSearchChanged(String query) {
@@ -81,11 +116,29 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppHeader(
-                    searchController: _searchController,
-                    isSearchScreen: true, // Writable search bar
-                    onCartTap: () {
-                      Navigator.pushNamed(context, '/hivecart');
+                  FutureBuilder<Map<String, String>>(
+                    future: _headerUrlsFuture,
+                    builder: (context, snap) {
+                      final urls = snap.data ?? {};
+                      return AppHeader(
+                        searchController: _searchController,
+                        isSearchScreen: true, // Writable search bar
+                        onCartTap: () {
+                          Navigator.pushNamed(context, '/hivecart');
+                        },
+                        profileUrl:
+                            urls['profileUrl']?.isNotEmpty == true
+                                ? urls['profileUrl']
+                                : learnerProfilePicture,
+                        borderUrl:
+                            urls['borderUrl']?.isNotEmpty == true
+                                ? urls['borderUrl']
+                                : learnerProfileBorder,
+                        badgeUrl:
+                            urls['badgeUrl']?.isNotEmpty == true
+                                ? urls['badgeUrl']
+                                : learnerBadge,
+                      );
                     },
                   ),
                   SearchSuggestions(

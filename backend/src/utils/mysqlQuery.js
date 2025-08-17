@@ -7,10 +7,10 @@ const mysql = require('mysql');
 
 // Create a shared pool instance using environment variables
 const pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: 'root',
-    password: process.env.DB_PASSWORD,
-    database: 'skillhivedb'
+    host: process.env.DB_HOST || 'bjhvgr90ewlwfy7hvrrp-mysql.services.clever-cloud.com',
+    user: process.env.DB_USER || 'umhwrkzsbn2bdp7p',
+    password: process.env.DB_PASSWORD || '0EjHTPEKuIGD9jXtEPbK',
+    database: process.env.DB_NAME || 'bjhvgr90ewlwfy7hvrrp',
 });
 
 /**

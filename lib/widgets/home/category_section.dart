@@ -1,43 +1,235 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/screens/tutor_profile.dart';
+import 'package:skillhive/screens/category/category_screen.dart';
 
-class CategorySection extends StatelessWidget {
+class CategorySection extends StatefulWidget {
   final VoidCallback? onCategoryTap;
   const CategorySection({Key? key, this.onCategoryTap}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
-    final List<VoidCallback> categoryActions = [
-      () => onCategoryTap?.call(),
-      () => onCategoryTap?.call(),
-      () => onCategoryTap?.call(),
-      () => onCategoryTap?.call(),
-    ];
+  State<CategorySection> createState() => _CategorySectionState();
+}
 
-    final List<Map<String, dynamic>> tutors = [
+class _CategorySectionState extends State<CategorySection> {
+  late Future<List<Map<String, dynamic>>> _futureTutors;
+
+  @override
+  void initState() {
+    super.initState();
+    _futureTutors = _fetchFeaturedTutors();
+  }
+
+  // Normalize incoming image values. Return an object with 'value' and 'isNetwork'
+  Map<String, dynamic> _normalizeImage(dynamic raw) {
+    if (raw == null) return {'value': '', 'isNetwork': false};
+    final s = raw.toString();
+    if (s.isEmpty || s == 'NULL') return {'value': '', 'isNetwork': false};
+    final assetIndex = s.indexOf('assets/');
+    if (assetIndex != -1)
+      return {'value': s.substring(assetIndex), 'isNetwork': false};
+    if (s.startsWith('http://') || s.startsWith('https://'))
+      return {'value': s, 'isNetwork': true};
+    if (s.startsWith('/')) {
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final trimmed =
+          base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+      return {'value': '$trimmed$s', 'isNetwork': true};
+    }
+    if (s.contains('uploads') ||
+        s.endsWith('.png') ||
+        s.endsWith('.jpg') ||
+        s.endsWith('.jpeg')) {
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final sep = base.endsWith('/') ? '' : '/';
+      return {'value': '$base$sep$s', 'isNetwork': true};
+    }
+    return {'value': '', 'isNetwork': false};
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchFeaturedTutors() async {
+    try {
+      final api = dotenv.env['API_BASE_URL'] ?? '';
+      final resp = await http.get(Uri.parse('$api/api/featured_tutors'));
+      if (resp.statusCode == 200) {
+        final decoded = jsonDecode(resp.body);
+        if (decoded is List) {
+          return decoded.map<Map<String, dynamic>>((e) {
+            final rawId =
+                e['id'] ?? e['tutor_id'] ?? e['user_id'] ?? e['tutorId'] ?? '';
+            final tutorId = rawId != null ? rawId.toString() : '';
+            final name = (e['full_name'] ?? e['name'] ?? '').toString();
+            final category =
+                (e['category_name'] ?? e['category'] ?? '').toString();
+
+            final rawImg =
+                e['profile_image'] ??
+                e['profile_pic_url'] ??
+                e['profile_pic'] ??
+                e['image'] ??
+                '';
+            final norm = _normalizeImage(rawImg);
+
+            final rawBorder =
+                e['profile_border_url'] ?? e['profile_border'] ?? '';
+            final borderNorm = _normalizeImage(rawBorder);
+
+            final rawBadge = e['badge_url'] ?? e['badge'] ?? '';
+            final badgeNorm = _normalizeImage(rawBadge);
+
+            return {
+              'id': tutorId,
+              'name': name.isNotEmpty ? name : 'Unknown',
+              'category': category.isNotEmpty ? category : 'General',
+              'image': norm['value'] ?? '',
+              'isNetwork': norm['isNetwork'] == true,
+              'border': borderNorm['value'] ?? '',
+              'borderIsNetwork': borderNorm['isNetwork'] == true,
+              'badge': badgeNorm['value'] ?? '',
+              'badgeIsNetwork': badgeNorm['isNetwork'] == true,
+              'onTap': () {
+                if (tutorId.isNotEmpty) {
+                  final parsed = int.tryParse(tutorId);
+                  if (parsed != null && parsed > 0) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => TutorProfileScreen(tutorId: parsed),
+                      ),
+                    );
+                  } else {
+                    widget.onCategoryTap?.call();
+                  }
+                } else {
+                  widget.onCategoryTap?.call();
+                }
+              },
+            };
+          }).toList();
+        }
+      }
+    } catch (e) {
+      // ignore and fall back to static sample
+    }
+
+    // Fallback static list
+    return [
       {
+        'id': '1',
         'name': 'Juan Deguzman',
         'category': 'Programming & Development',
         'image': 'assets/images/mainpage_pictures/profile_pic.png',
-        'onTap': () => print('Tapped on Juan Deguzman'),
+        'isNetwork': false,
+        'border': '',
+        'borderIsNetwork': false,
+        'badge': '',
+        'badgeIsNetwork': false,
+        'onTap': () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TutorProfileScreen(tutorId: 1)),
+          );
+        },
       },
       {
+        'id': '2',
         'name': 'Maria Santos',
         'category': 'Creative & Design',
         'image': 'assets/images/mainpage_pictures/profile_pic.png',
-        'onTap': () => print('Tapped on Maria Santos'),
+        'isNetwork': false,
+        'border': '',
+        'borderIsNetwork': false,
+        'badge': '',
+        'badgeIsNetwork': false,
+        'onTap': () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TutorProfileScreen(tutorId: 2)),
+          );
+        },
       },
       {
+        'id': '3',
         'name': 'Carlos Reyes',
         'category': 'Productivity & Tools',
         'image': 'assets/images/mainpage_pictures/profile_pic.png',
-        'onTap': () => print('Tapped on Carlos Reyes'),
+        'isNetwork': false,
+        'border': '',
+        'borderIsNetwork': false,
+        'badge': '',
+        'badgeIsNetwork': false,
+        'onTap': () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TutorProfileScreen(tutorId: 3)),
+          );
+        },
       },
       {
+        'id': '4',
         'name': 'Anna Cruz',
         'category': 'Career & Communication',
         'image': 'assets/images/mainpage_pictures/profile_pic.png',
-        'onTap': () => print('Tapped on Anna Cruz'),
+        'isNetwork': false,
+        'border': '',
+        'borderIsNetwork': false,
+        'badge': '',
+        'badgeIsNetwork': false,
+        'onTap': () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TutorProfileScreen(tutorId: 4)),
+          );
+        },
       },
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<VoidCallback> categoryActions = [
+      () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) => CategoryScreen(
+                categoryId: '1',
+                categoryName: 'Programming &\nDevelopment',
+              ),
+        ),
+      ),
+      () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) => CategoryScreen(
+                categoryId: '2',
+                categoryName: 'Creative &\nDesign',
+              ),
+        ),
+      ),
+      () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) => CategoryScreen(
+                categoryId: '3',
+                categoryName: 'Productivity\n& Tools',
+              ),
+        ),
+      ),
+      () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) => CategoryScreen(
+                categoryId: '4',
+                categoryName: 'Career &\nCommunication',
+              ),
+        ),
+      ),
     ];
 
     return Container(
@@ -96,18 +288,35 @@ class CategorySection extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 138,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              itemCount: tutors.length,
-              itemBuilder: (context, index) {
-                final tutor = tutors[index];
-                return _buildTutorCard(
-                  tutor['name']!,
-                  tutor['category']!,
-                  tutor['image']!,
-                  tutor['onTap'],
+            // Increased height slightly to prevent bottom overflow on smaller screens
+            height: 150,
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _futureTutors,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting)
+                  return const Center(child: CircularProgressIndicator());
+                final tutors = snap.data ?? [];
+                return ClipRect(
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    itemCount: tutors.length,
+                    itemBuilder: (context, index) {
+                      final tutor = tutors[index];
+                      return _buildTutorCard(
+                        tutor['name'] ?? 'Unknown',
+                        tutor['category'] ?? 'General',
+                        tutor['image'] ??
+                            'assets/images/mainpage_pictures/profile_pic.png',
+                        tutor['border'] ?? '',
+                        tutor['borderIsNetwork'] == true,
+                        tutor['badge'] ?? '',
+                        tutor['badgeIsNetwork'] == true,
+                        tutor['onTap'] ?? () {},
+                        tutor['isNetwork'] == true,
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -141,7 +350,12 @@ class CategorySection extends StatelessWidget {
     String name,
     String category,
     String imagePath,
+    String borderPath,
+    bool borderIsNetwork,
+    String badgePath,
+    bool badgeIsNetwork,
     VoidCallback onTap,
+    bool isNetwork,
   ) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -151,7 +365,75 @@ class CategorySection extends StatelessWidget {
           onTap: onTap,
           child: Column(
             children: [
-              Image.asset(imagePath, width: 80, height: 80, fit: BoxFit.cover),
+              SizedBox(
+                width: 92,
+                height: 92,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (borderPath.isNotEmpty)
+                      borderIsNetwork
+                          ? Image.network(
+                            borderPath,
+                            width: 92,
+                            height: 92,
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => const SizedBox.shrink(),
+                          )
+                          : Image.asset(
+                            borderPath,
+                            width: 92,
+                            height: 92,
+                            fit: BoxFit.cover,
+                          ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(40),
+                      child:
+                          isNetwork
+                              ? Image.network(
+                                imagePath,
+                                width: 80,
+                                height: 80,
+                                fit: BoxFit.cover,
+                                errorBuilder:
+                                    (c, e, s) => Image.asset(
+                                      'assets/images/mainpage_pictures/profile_pic.png',
+                                      width: 80,
+                                      height: 80,
+                                      fit: BoxFit.cover,
+                                    ),
+                              )
+                              : Image.asset(
+                                imagePath,
+                                width: 80,
+                                height: 80,
+                                fit: BoxFit.cover,
+                              ),
+                    ),
+                    if (badgePath.isNotEmpty)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child:
+                            badgeIsNetwork
+                                ? Image.network(
+                                  badgePath,
+                                  width: 24,
+                                  height: 24,
+                                  fit: BoxFit.cover,
+                                  errorBuilder:
+                                      (c, e, s) => const SizedBox.shrink(),
+                                )
+                                : Image.asset(
+                                  badgePath,
+                                  width: 24,
+                                  height: 24,
+                                  fit: BoxFit.cover,
+                                ),
+                      ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
               Text(
                 category,

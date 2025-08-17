@@ -7,6 +7,10 @@ import '/screens/shop/shop_screen.dart';
 import '/widgets/common/app_bottom_nav.dart';
 import '/screens/profile/profile_screen.dart'; // Import AppBottomNav
 import 'package:skillhive/data/learner_profile.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
 import '/screens/category/category_screen.dart'; // Add this import
 import 'package:skillhive/widgets/floating_mission.dart'; // <-- Add this import
@@ -20,6 +24,80 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
+  late Future<Map<String, String>> _headerUrlsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _headerUrlsFuture = _loadHeaderImages();
+  }
+
+  Future<Map<String, String>> _loadHeaderImages() async {
+    String? _absUrl(dynamic raw) {
+      if (raw == null) return null;
+      final s = raw.toString();
+      if (s.isEmpty) return null;
+      // If the path references a bundled asset (either 'assets/...' or a full URL that contains '/assets/'),
+      // extract and return the local asset path so AppHeader will use AssetImage.
+      final assetIndex = s.indexOf('assets/');
+      if (assetIndex != -1) {
+        return s.substring(
+          assetIndex,
+        ); // e.g. 'assets/images/profile_icons/3.jpg'
+      }
+      if (s.startsWith('http://') || s.startsWith('https://')) return s;
+      if (s.startsWith('/')) {
+        final base = dotenv.env['API_BASE_URL'] ?? '';
+        if (base.endsWith('/')) return base.substring(0, base.length - 1) + s;
+        return base + s;
+      }
+      // heuristic: likely a server-stored filename (uploads/profile.png)
+      // only treat values that look like uploaded filenames or have image extensions as server URLs
+      if (s.contains('uploads') ||
+          s.contains('profiles') ||
+          s.endsWith('.png') ||
+          s.endsWith('.jpg') ||
+          s.endsWith('.jpeg')) {
+        final base = dotenv.env['API_BASE_URL'] ?? '';
+        final sep = base.endsWith('/') ? '' : '/';
+        return '$base$sep$s';
+      }
+      // otherwise assume it's a local identifier or unknown; fall back to assets
+      return null;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('user_id');
+      if (userId == null || userId.isEmpty) return {};
+      final resp = await http.get(
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId'),
+      );
+      if (resp.statusCode == 200) {
+        final decoded = jsonDecode(resp.body);
+        final user =
+            (decoded is Map && decoded.containsKey('user'))
+                ? decoded['user']
+                : decoded;
+        final p = _absUrl(user['profile_pic_url'] ?? user['profile_pic'] ?? '');
+        final b = _absUrl(
+          user['profile_border_url'] ?? user['profile_border'] ?? '',
+        );
+        final bd = _absUrl(
+          user['badge_url'] ?? user['badge'] ?? user['current_badge'] ?? '',
+        );
+        return {
+          'profileUrl': p ?? '',
+          'borderUrl': b ?? '',
+          'badgeUrl': bd ?? '',
+        };
+      }
+    } catch (e) {
+      // ignore and fall back to assets
+    }
+    return {};
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -42,17 +120,33 @@ class _MainScreenState extends State<MainScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AppHeader(
-                        onSearchTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const SearchScreen(),
-                            ),
+                      FutureBuilder<Map<String, String>>(
+                        future: _headerUrlsFuture,
+                        builder: (context, snap) {
+                          final urls = snap.data ?? {};
+                          return AppHeader(
+                            onSearchTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const SearchScreen(),
+                                ),
+                              );
+                            },
+                            profileUrl:
+                                urls['profileUrl']?.isNotEmpty == true
+                                    ? urls['profileUrl']
+                                    : learnerProfilePicture,
+                            borderUrl:
+                                urls['borderUrl']?.isNotEmpty == true
+                                    ? urls['borderUrl']
+                                    : learnerProfileBorder,
+                            badgeUrl:
+                                urls['badgeUrl']?.isNotEmpty == true
+                                    ? urls['badgeUrl']
+                                    : learnerBadge,
                           );
                         },
-                        // If AppHeader has a showCartIcon or similar parameter, set it to false:
-                        // showCartIcon: false,
                       ), // ✅ Reusable header with search navigation
                       CategorySection(
                         onCategoryTap: () {

@@ -1,37 +1,160 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/data/learner_profile.dart';
+import 'package:skillhive/screens/tutor/tutor_session.dart';
 
 class CategoryScreen extends StatefulWidget {
+  final String? categoryId;
+  final String? categoryName;
+  const CategoryScreen({Key? key, this.categoryId, this.categoryName})
+    : super(key: key);
+
   @override
   State<CategoryScreen> createState() => _CategoryScreenState();
 }
 
 class _CategoryScreenState extends State<CategoryScreen> {
-  final List<Map<String, dynamic>> tutors = [
-    {
-      'name': 'Jenna Tangogo',
-      'course': 'BS in Information Technology',
-      'specialization': 'UI/UX, Graphic Design',
-      'sessions': 10,
-      'rating': 4.95,
-      'profilePic':
-          'assets/images/mainpage_pictures/place_holder.png', // <-- Fixed path
-      'badge': Icons.verified, // Use your badge asset/icon
-      'status': 'online', // 'online', 'in session', or null
-      'skillPic': 'assets/images/mainpage_pictures/place_holder.png',
-      'skillName': 'Graphic Design (Canva, Photoshop)',
-    },
-    // ...add more tutors as needed, sorted by sessions and rating
-  ];
+  late Future<List<Map<String, dynamic>>> _futureSessions;
+  String _sortMode = 'combined'; // 'ratings' | 'sessions' | 'combined'
 
-  void _showMenu() {
-    showMenu(
-      context: context,
-      position: RelativeRect.fromLTRB(1000, 80, 10, 0),
-      items: [
-        PopupMenuItem(child: Text('Option 1')),
-        PopupMenuItem(child: Text('Option 2')),
-      ],
-    );
+  @override
+  void initState() {
+    super.initState();
+    _futureSessions = _fetchSessions();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchSessions() async {
+    final api = dotenv.env['API_BASE_URL'] ?? '';
+    if (api.isEmpty) {
+      // API base not configured; avoid making requests and return empty list.
+      return [];
+    }
+
+    List<dynamic> sessions = [];
+    try {
+      final catId = (widget.categoryId ?? '').toString().trim();
+      final uri =
+          catId.isNotEmpty
+              ? Uri.parse(
+                '${api}/api/sessions?category_id=${Uri.encodeComponent(catId)}',
+              )
+              : Uri.parse('${api}/api/sessions');
+
+      final sessionsResp = await http.get(uri);
+      if (sessionsResp.statusCode == 200) {
+        sessions = jsonDecode(sessionsResp.body) as List<dynamic>;
+      } else {
+        return [];
+      }
+    } catch (e) {
+      // Network or parsing error
+      return [];
+    }
+
+    // fetch users/tutors to map tutor info
+    List<dynamic> users = [];
+    try {
+      final uResp = await http.get(Uri.parse('${api}/api/user'));
+      if (uResp.statusCode == 200) {
+        users = jsonDecode(uResp.body) as List<dynamic>;
+      }
+    } catch (_) {
+      // ignore and continue with empty users list
+    }
+
+    final catName =
+        (widget.categoryName ?? '').replaceAll('\n', ' ').toLowerCase().trim();
+    final catIdProvided =
+        (widget.categoryId ?? '').toString().trim().isNotEmpty;
+
+    final mapped =
+        sessions
+            .map<Map<String, dynamic>>((item) {
+              dynamic tutorObj;
+              if (users.isNotEmpty) {
+                try {
+                  tutorObj = users.firstWhere(
+                    (t) =>
+                        t['user_id'].toString() ==
+                        (item['tutor_id'] ?? '').toString(),
+                    orElse: () => null,
+                  );
+                } catch (_) {
+                  tutorObj = null;
+                }
+              }
+
+              return {
+                'sessionId':
+                    (item['session_id'] ?? item['id'] ?? '').toString(),
+                'title': (item['title'] ?? '').toString(),
+                'price': '₱${item['price']?.toString() ?? ''}',
+                'tutorId': (item['tutor_id'] ?? '').toString(),
+                'tutor':
+                    tutorObj != null
+                        ? (tutorObj['full_name'] ?? '').toString()
+                        : (item['tutor_id'] ?? '').toString(),
+                'tutorImage':
+                    tutorObj != null
+                        ? (tutorObj['profile_pic_url'] ??
+                            tutorObj['profile_pic'] ??
+                            '')
+                        : '',
+                'image': 'assets/images/mainpage_pictures/place_holder.png',
+                'skillTag': (item['skill_tag'] ?? '').toString(),
+                'successfulSessions':
+                    int.tryParse(
+                      item['successful_sessions']?.toString() ?? '',
+                    ) ??
+                    0,
+                'rating':
+                    double.tryParse(item['rating']?.toString() ?? '') ?? 0.0,
+                'ratingCount':
+                    int.tryParse(item['rating_count']?.toString() ?? '') ?? 0,
+              };
+            })
+            .where((m) {
+              // If backend already filtered by category_id, skip client-side tag filtering.
+              if (catIdProvided) return true;
+              if (catName.isEmpty) return true;
+              final tag = (m['skillTag'] ?? '').toString().toLowerCase();
+              return tag.contains(catName) ||
+                  catName.contains(tag) ||
+                  tag.split('/').any((p) => catName.contains(p.trim()));
+            })
+            .toList();
+
+    return mapped;
+  }
+
+  List<Map<String, dynamic>> _sortSessions(List<Map<String, dynamic>> list) {
+    final copied = List<Map<String, dynamic>>.from(list);
+    if (_sortMode == 'ratings') {
+      copied.sort((a, b) => (b['rating'] as num).compareTo(a['rating'] as num));
+    } else if (_sortMode == 'sessions') {
+      copied.sort(
+        (a, b) => (b['successfulSessions'] as num).compareTo(
+          a['successfulSessions'] as num,
+        ),
+      );
+    } else {
+      // combined: simple weighted score = rating * 10 + successfulSessions
+      copied.sort((a, b) {
+        final sa = (a['rating'] as num) * 10 + (a['successfulSessions'] as num);
+        final sb = (b['rating'] as num) * 10 + (b['successfulSessions'] as num);
+        return sb.compareTo(sa);
+      });
+    }
+    return copied;
+  }
+
+  void _onSortSelected(String mode) {
+    setState(() {
+      _sortMode = mode;
+      // no need to re-fetch; sorting will be applied in FutureBuilder
+    });
   }
 
   @override
@@ -41,7 +164,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Top bar
+            // Top bar with back and filter
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
@@ -50,274 +173,196 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     icon: Icon(Icons.arrow_back, color: Colors.black),
                     onPressed: () => Navigator.pop(context),
                   ),
-                  Spacer(),
-                  IconButton(
-                    icon: Icon(
-                      Icons.shopping_cart_outlined,
-                      color: Colors.black,
-                    ),
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/hivecart');
-                    },
-                  ),
-                  SizedBox(width: 4),
-                  GestureDetector(
-                    onTap: _showMenu,
-                    child: Icon(Icons.more_vert, color: Colors.black),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, thickness: 1, color: Colors.grey[300]),
-            // College image
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Image.asset(
-                'assets/images/ccs_pic.png', // Replace with your asset
-                height: 160,
-                fit: BoxFit.contain,
-              ),
-            ),
-            // College theme name and college name
-            Column(
-              children: [
-                Text(
-                  'CODE CAVERN',
-                  style: TextStyle(
-                    fontFamily: 'Times New Roman', // Match font
-                    fontSize: 32,
-                    color: Color(0xFF2A2FAF), // Match color
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2,
-                  ),
-                ),
-                Text(
-                  'College of Computer Studies',
-                  style: TextStyle(
-                    fontFamily: 'Times New Roman',
-                    fontSize: 16,
-                    color: Colors.black87,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 8),
-            Divider(height: 1, thickness: 1, color: Colors.grey[300]),
-            // Category icon and name
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  Image.asset(
-                    'assets/images/category.png', // Replace with your asset
-                    height: 48,
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Creative & Design',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, thickness: 1, color: Colors.grey[300]),
-            // Skill cards
-            Expanded(
-              child: ListView.separated(
-                padding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                itemCount: tutors.length,
-                separatorBuilder: (_, __) => SizedBox(height: 12),
-                itemBuilder: (context, idx) {
-                  final tutor = tutors[idx];
-                  return Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          // Tutor profile section
-                          Column(
-                            children: [
-                              Stack(
-                                children: [
-                                  // Profile border
-                                  Container(
-                                    width: 68,
-                                    height: 68,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color:
-                                            Colors
-                                                .blueAccent, // or your theme color
-                                        width: 3,
-                                      ),
-                                    ),
-                                    child: CircleAvatar(
-                                      radius: 32,
-                                      backgroundColor: Colors.grey[300],
-                                      backgroundImage: AssetImage(
-                                        tutor['profilePic'],
-                                      ),
-                                    ),
-                                  ),
-                                  // Badge
-                                  Positioned(
-                                    top: 0,
-                                    right: 0,
-                                    child: CircleAvatar(
-                                      radius: 12,
-                                      backgroundColor: Colors.white,
-                                      child: Icon(
-                                        tutor['badge'],
-                                        color: Colors.amber,
-                                        size: 18,
-                                      ),
-                                    ),
-                                  ),
-                                  // Status
-                                  if (tutor['status'] == 'online' ||
-                                      tutor['status'] == 'in session')
-                                    Positioned(
-                                      bottom: 0,
-                                      right: 0,
-                                      child: Container(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              tutor['status'] == 'online'
-                                                  ? Colors.green
-                                                  : Colors.orange,
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          tutor['status'] == 'online'
-                                              ? 'Online'
-                                              : 'In Session',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              SizedBox(height: 6),
-                              Text(
-                                tutor['name'],
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                tutor['course'],
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.black54,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              Text(
-                                tutor['specialization'],
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.black54,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Text(
-                                    '${tutor['sessions']}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'Sessions Completed',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.black54,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.hive,
-                                    color: Colors.amber,
-                                    size: 16,
-                                  ),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    tutor['rating'].toStringAsFixed(2),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                  const Spacer(),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.filter_list, color: Colors.black),
+                    onSelected: _onSortSelected,
+                    itemBuilder:
+                        (context) => [
+                          CheckedPopupMenuItem(
+                            value: 'ratings',
+                            checked: _sortMode == 'ratings',
+                            child: const Text('Most ratings'),
                           ),
-                          // Vertical divider
-                          Container(
-                            margin: EdgeInsets.symmetric(horizontal: 16),
-                            width: 1,
-                            height: 90,
-                            color: Colors.grey[300],
+                          CheckedPopupMenuItem(
+                            value: 'sessions',
+                            checked: _sortMode == 'sessions',
+                            child: const Text('Most sessions'),
                           ),
-                          // Skill section
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Image.asset(
-                                  tutor['skillPic'],
-                                  height: 64, // Increased from 48 to 64
-                                  width: 64, // Increased from 48 to 64
-                                  fit: BoxFit.cover,
-                                ),
-                                SizedBox(height: 8),
-                                Text(
-                                  tutor['skillName'],
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
+                          CheckedPopupMenuItem(
+                            value: 'combined',
+                            checked: _sortMode == 'combined',
+                            child: const Text('Combined'),
                           ),
                         ],
-                      ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, thickness: 1, color: Colors.grey),
+            // Header
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                children: [
+                  Image.asset('assets/images/category.png', height: 48),
+                  const SizedBox(height: 8),
+                  Text(
+                    widget.categoryName ?? '',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, thickness: 1, color: Colors.grey),
+            // Sessions grid
+            Expanded(
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: _futureSessions,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting)
+                    return const Center(child: CircularProgressIndicator());
+                  if (snap.hasError)
+                    return Center(child: Text('Error: ${snap.error}'));
+                  final sessions = _sortSessions(snap.data ?? []);
+                  if (sessions.isEmpty)
+                    return const Center(
+                      child: Text('No sessions found for this category'),
+                    );
+
+                  return GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 0.75,
+                        ),
+                    itemCount: sessions.length,
+                    itemBuilder: (context, index) {
+                      final s = sessions[index];
+                      return _buildSkillCard(
+                        context,
+                        s['title'] ?? '',
+                        s['price'] ?? '',
+                        s['tutor'] ?? '',
+                        s['tutorImage'] ?? '',
+                        s['image'] ??
+                            'assets/images/mainpage_pictures/place_holder.png',
+                        s['tutorId'] ?? '',
+                        s['sessionId'] ?? '',
+                      );
+                    },
                   );
                 },
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSkillCard(
+    BuildContext context,
+    String title,
+    String price,
+    String tutor,
+    String tutorImage,
+    String image,
+    String tutorId,
+    String sessionId,
+  ) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (context) => TutorSessionScreen(
+                    sessionId: sessionId,
+                    reviewsTitle: 'Session Reviews',
+                    requestSessionPrice: price,
+                  ),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(12),
+        splashColor: Colors.yellow.withOpacity(0.3),
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 4,
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
+                    image: DecorationImage(
+                      image: AssetImage(image),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: Text(
+                  price,
+                  style: const TextStyle(color: Colors.green, fontSize: 12),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 12,
+                      backgroundColor: Colors.yellow,
+                      backgroundImage:
+                          (tutorImage.isNotEmpty && tutorImage != 'NULL')
+                              ? (tutorImage.startsWith('http')
+                                  ? NetworkImage(tutorImage) as ImageProvider
+                                  : AssetImage(tutorImage) as ImageProvider)
+                              : AssetImage(learnerProfilePicture)
+                                  as ImageProvider,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tutor,
+                        style: const TextStyle(fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

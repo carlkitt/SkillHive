@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/models/session_info.dart';
 import 'package:skillhive/screens/tutor/tutor_session.dart';
 import 'dart:convert';
+import 'package:skillhive/data/learner_profile.dart';
 
 class SkillsSection extends StatelessWidget {
   Future<List<Map<String, dynamic>>> fetchSkillsFromBackend() async {
@@ -29,6 +30,11 @@ class SkillsSection extends StatelessWidget {
               t['role'] == 'tutor',
           orElse: () => null,
         );
+        final badgeRaw =
+            tutorObj != null
+                ? (tutorObj['badge_url'] ?? tutorObj['badge'] ?? '')
+                : '';
+        final badgeIsNetwork = badgeRaw.toString().startsWith('http');
         return {
           'sessionId': (item['id'] ?? item['session_id'] ?? '').toString(),
           'title': (item['title'] ?? '').toString(),
@@ -38,6 +44,15 @@ class SkillsSection extends StatelessWidget {
               tutorObj != null
                   ? (tutorObj['full_name'] ?? '').toString()
                   : (item['tutor_id'] ?? '').toString(),
+          // include tutor profile image (may be http URL or asset path)
+          'tutorImage':
+              tutorObj != null
+                  ? (tutorObj['profile_pic_url'] ??
+                      tutorObj['profile_pic'] ??
+                      '')
+                  : '',
+          'tutorBadge': badgeRaw,
+          'tutorBadgeIsNetwork': badgeIsNetwork,
           'image': 'assets/images/mainpage_pictures/place_holder.png',
           'skillTag': (item['skill_tag'] ?? '').toString(),
           'successfulSessions':
@@ -72,7 +87,7 @@ class SkillsSection extends StatelessWidget {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               } else if (snapshot.hasError) {
-                return Center(child: Text('Error: \\${snapshot.error}'));
+                return Center(child: Text('Error: ${snapshot.error}'));
               }
               final skills = snapshot.data ?? [];
               return GridView.builder(
@@ -92,10 +107,13 @@ class SkillsSection extends StatelessWidget {
                     skill['title'] ?? '',
                     skill['price'] ?? '',
                     skill['tutor'] ?? '',
+                    skill['tutorImage'] ?? '',
                     skill['image'] ??
                         'assets/images/mainpage_pictures/place_holder.png',
                     skill['tutorId'] ?? '',
                     skill['sessionId'] ?? '',
+                    skill['tutorBadge'] ?? '',
+                    skill['tutorBadgeIsNetwork'] == true,
                     () {
                       final tutorId = skill['tutorId'];
                       final sessionId = skill['sessionId'];
@@ -145,9 +163,12 @@ class SkillsSection extends StatelessWidget {
     String title,
     String price,
     String tutor,
+    String tutorImage,
     String image,
     String tutorId,
     String sessionId,
+    String tutorBadge,
+    bool tutorBadgeIsNetwork,
     VoidCallback onTap,
   ) {
     return Material(
@@ -200,10 +221,49 @@ class SkillsSection extends StatelessWidget {
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
-                    const CircleAvatar(
-                      radius: 12,
-                      backgroundColor: Colors.yellow,
-                      child: Icon(Icons.person, size: 16, color: Colors.black),
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: Colors.yellow,
+                            backgroundImage:
+                                (tutorImage.isNotEmpty && tutorImage != 'NULL')
+                                    ? (tutorImage.startsWith('http')
+                                        ? NetworkImage(tutorImage)
+                                            as ImageProvider
+                                        : AssetImage(tutorImage)
+                                            as ImageProvider)
+                                    : AssetImage(learnerProfilePicture)
+                                        as ImageProvider,
+                          ),
+                          if (tutorBadge.isNotEmpty)
+                            Positioned(
+                              right: -4,
+                              bottom: -4,
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    tutorBadgeIsNetwork
+                                        ? Image.network(
+                                          tutorBadge,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (c, e, s) =>
+                                                  const SizedBox.shrink(),
+                                        )
+                                        : Image.asset(
+                                          tutorBadge,
+                                          fit: BoxFit.cover,
+                                        ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
