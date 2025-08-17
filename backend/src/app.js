@@ -9,20 +9,16 @@ const cors = require('cors');
 // =======================
 require('dotenv').config();
 
-// =======================
-// Environment Variables
-// =======================
-require('dotenv').config();
 
 // =======================
 // MySQL Pool Setup
 // =======================
 const { createPool } = require('./utils/mysqlQuery');
 const pool = createPool({
-    host: process.env.DB_HOST || 'bjhvgr90ewlwfy7hvrrp-mysql.services.clever-cloud.com',
-    user: process.env.DB_USER || 'umhwrkzsbn2bdp7p',
-    password: process.env.DB_PASSWORD || '0EjHTPEKuIGD9jXtEPbK',
-    database: process.env.DB_NAME || 'bjhvgr90ewlwfy7hvrrp',
+    host: 'localhost',
+    user: 'root',
+    password: '',
+    database: 'skillhivedb',
 });
 
 // =======================
@@ -37,6 +33,7 @@ const paymongoRoutes = require('./routes/paymongo');
 const inventoryRoutes = require('./routes/inventory');
 const tutorsRoutes = require('./routes/tutors');
 const sessionsRoutes = require('./routes/sessions');
+const registrationsRoutes = require('./routes/registrations');
 //const availableTimeRoutes = require('./availableTimeRoutes');
 const feedbackRoutes = require('./routes/feedback');
 const featuredTutorsRoutes = require('./routes/featured_tutors');
@@ -51,6 +48,7 @@ app.use(express.json());
 // =======================
 // Routes
 app.use('/api/sessions', sessionsRoutes);
+app.use('/api/registrations', registrationsRoutes);
 app.use('/api/paymongo', paymongoRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/tutors', tutorsRoutes);
@@ -67,4 +65,4 @@ app.use('/api/featured_tutors', featuredTutorsRoutes);
 // =======================
 // Server Start
 // =======================
-app.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
+app.listen(3000, () => console.log('Backend running on http://192.168.31.188:3000'));

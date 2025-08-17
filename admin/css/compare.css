@@ -1,0 +1,21 @@
+/* Styles for admin compare page */
+.container { max-width: 1100px; margin: 28px auto; padding: 0 18px; font-family: Arial, Helvetica, sans-serif; }
+h1 { margin-bottom: 12px; }
+.compare { width: 100%; border-collapse: collapse; }
+.compare th, .compare td { padding: 8px 10px; border: 1px solid #e5e7eb; vertical-align: top; }
+.compare thead th { background: #f3f4f6; text-align: left; }
+.candidate { background: #fff; padding: 6px; border-radius: 4px; }
+.meta { color: #666; font-size: 0.9em; }
+.actions .btn { margin-right:6px; }
+.score-cell { font-weight: 700; }
+/* Bulk actions */
+.bulk-actions { margin: 10px 0 16px 0; display:flex; gap:8px; align-items:center }
+.bulk-actions .btn { padding:8px 12px }
+/* Row backgrounds by score */
+.score-90, .score-100 { background: #e8f8ef; }
+.score-80, .score-85 { background: #f6f9e9; }
+.score-60, .score-70 { background: #fff8e1; }
+.score-0, .score-10, .score-20, .score-30, .score-40, .score-50 { background: #fff5f5; }
+.btn { background:#1976d2;color:#fff;border:0;padding:6px 10px;border-radius:4px;cursor:pointer }
+.btn.confirm { background:#0b8043 }
+.btn:hover { opacity:0.95 }

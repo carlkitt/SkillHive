@@ -5,12 +5,15 @@ require('dotenv').config();
 // =======================
 const mysql = require('mysql');
 
+// Log effective DB name for debugging (helps confirm which DB the server connects to)
+console.log('MySQL helper starting. Effective DB_NAME=', process.env.DB_NAME || '<none>');
+
 // Create a shared pool instance using environment variables
 const pool = mysql.createPool({
-    host: process.env.DB_HOST || 'bjhvgr90ewlwfy7hvrrp-mysql.services.clever-cloud.com',
-    user: process.env.DB_USER || 'umhwrkzsbn2bdp7p',
-    password: process.env.DB_PASSWORD || '0EjHTPEKuIGD9jXtEPbK',
-    database: process.env.DB_NAME || 'bjhvgr90ewlwfy7hvrrp',
+    host: process.env.DB_HOST || 'localhost',
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME || 'skillhivedb',
 });
 
 /**

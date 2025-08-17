@@ -4,28 +4,12 @@
     <meta charset="UTF-8">
     <title>SkillHive Admin - User Management</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/index.css">
     <link rel="stylesheet" href="css/user-management.css">
 </head>
 <body>
     <div class="dashboard">
-        <aside class="sidebar" aria-label="Sidebar navigation">
-            <div class="brand">
-                <span class="logo">&#128187;</span>
-                <span>SkillHive</span>
-            </div>
-            <button class="collapse-btn" title="Toggle sidebar" aria-label="Toggle sidebar" style="display:none">&#9776;</button>
-            <nav class="nav" role="navigation">
-                <a href="index.html"><span class="nav-icon">&#127968;</span><span>Dashboard</span></a>
-                <a href="tutor-approval.html"><span class="nav-icon">&#128221;</span><span>Tutor Approval</span></a>
-                <a href="session-monitoring.html"><span class="nav-icon">&#128250;</span><span>Session Monitoring</span></a>
-                <a href="analytics.html"><span class="nav-icon">&#128200;</span><span>Analytics</span></a>
-                <a href="user-management.html" class="active"><span class="nav-icon">&#128101;</span><span>User Management</span></a>
-                <a href="payments.html"><span class="nav-icon">&#128179;</span><span>Payments</span></a>
-                <a href="reports.html"><span class="nav-icon">&#128196;</span><span>Reports</span></a>
-                <a href="notifications.html"><span class="nav-icon">&#128276;</span><span>Notifications</span></a>
-            </nav>
-            <button class="logout" aria-label="Logout"><span class="nav-icon">&#128682;</span><span>Logout</span></button>
-        </aside>
+    <?php include __DIR__ . '/_sidebar.php'; ?>
         <div class="main">
             <header class="topbar" aria-label="Top bar">
                 <div>

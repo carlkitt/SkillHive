@@ -63,8 +63,6 @@ flutter_icons:
 
 # The following section is specific to Flutter packages.
 flutter:
-
-
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
@@ -114,4 +112,5 @@ flutter:
     - assets/images/learner/badges/
     - assets/images/messenger/chat_pic.jpeg
     - assets/images/shop_items/
+    - assets/images/logo.png
     - .env

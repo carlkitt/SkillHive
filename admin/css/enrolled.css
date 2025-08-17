@@ -1,0 +1,14 @@
+/* Simple styles for enrolled_students admin page */
+.container { max-width:1100px; margin:24px auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+h1 { margin:0 0 12px 0; }
+.muted { color:#6b7280; margin-bottom:12px; }
+.actions { margin-bottom:12px; }
+.upload-form { margin-bottom:18px; }
+.upload-form input[type=file] { display:block; margin-top:8px }
+.report { margin-top:12px; background:#fff7f6; padding:12px; border-radius:6px; border:1px solid #ffd2cf; }
+.error { color:#c62828; font-weight:600 }
+.regs { width:100%; border-collapse:collapse; margin-top:12px }
+.regs th, .regs td { padding:8px 10px; border-bottom:1px solid #eee; text-align:left }
+.regs th { background:#f7fafc; }
+.btn { display:inline-block; padding:8px 12px; background:#fff; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer }
+.btn:hover { background:#f3f4f6 }

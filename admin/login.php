@@ -18,7 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $result = $conn->query($sql);
 
     if ($result && $result->num_rows === 1) {
+        $row = $result->fetch_assoc();
         $_SESSION['admin_logged_in'] = true;
+        // store admin id for reviewed_by references
+        $_SESSION['admin_id'] = $row['user_id'] ?? null;
         header("Location: dashboard.php");
         exit;
     } else {
@@ -33,6 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <title>SkillHive Admin Login</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- shared admin styles (login uses a simplified layout but loading shared vars helps) -->
+    <link rel="stylesheet" href="css/index.css">
     <link rel="stylesheet" href="css/login.css">
 </head>
 <body>

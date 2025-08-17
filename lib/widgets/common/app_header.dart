@@ -25,11 +25,24 @@ class AppHeader extends StatelessWidget {
 
   // Replace simple network check with a helper that mirrors ProfileScreen logic
   ImageProvider _imageProvider(String? s, String fallback) {
-    if (s != null && s.isNotEmpty && s != 'NULL') {
-      if (s.startsWith('http')) return NetworkImage(s);
-      return AssetImage(s) as ImageProvider;
+    final norm = _normalizePath(s);
+    if (norm.isNotEmpty && norm != 'NULL') {
+      if (norm.startsWith('http')) return NetworkImage(norm);
+      return AssetImage(norm) as ImageProvider;
     }
     return AssetImage(fallback) as ImageProvider;
+  }
+
+  // Clean up incoming paths: trim, remove CR/LF, convert backslashes to slashes
+  String _normalizePath(String? s) {
+    if (s == null) return '';
+    var out = s.toString().trim();
+    if (out.isEmpty) return '';
+    // Remove stray CR/LF characters often found in DB fields
+    out = out.replaceAll(RegExp(r'[\r\n]+'), '');
+    // Convert Windows backslashes to forward slashes for asset lookup
+    out = out.replaceAll('\\', '/');
+    return out;
   }
 
   @override
@@ -69,8 +82,9 @@ class AppHeader extends StatelessWidget {
                 right: 0,
                 child: Builder(
                   builder: (context) {
-                    final s = badgeUrl;
-                    if (s != null && s.isNotEmpty && s != 'NULL') {
+                    final raw = badgeUrl;
+                    final s = _normalizePath(raw);
+                    if (s.isNotEmpty && s != 'NULL') {
                       if (s.startsWith('http')) {
                         return Image.network(
                           s,
@@ -84,6 +98,7 @@ class AppHeader extends StatelessWidget {
                               ),
                         );
                       }
+                      // Assume asset path
                       return Image.asset(s, width: 16, height: 16);
                     }
                     return Image.asset(learnerBadge, width: 16, height: 16);

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/data/learner_profile.dart';
+import 'package:skillhive/screens/tutor/tutor_session.dart';
+// tutor_session import removed because skills/cards were disabled
 
 class TutorProfileScreen extends StatefulWidget {
   final int tutorId;
@@ -13,13 +16,11 @@ class TutorProfileScreen extends StatefulWidget {
 
 class _TutorProfileScreenState extends State<TutorProfileScreen> {
   late Future<Map<String, dynamic>> _futureTutor;
-  late Future<List<Map<String, dynamic>>> _futureSkills;
 
   @override
   void initState() {
     super.initState();
     _futureTutor = _fetchTutor();
-    _futureSkills = _fetchSkills();
   }
 
   Map<String, dynamic> _normalizeImage(dynamic raw) {
@@ -51,42 +52,239 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
   Future<Map<String, dynamic>> _fetchTutor() async {
     final api = dotenv.env['API_BASE_URL'] ?? '';
     try {
-      final resp = await http.get(
+      // First, try fetching directly by tutor id (tutors table)
+      final byTutorResp = await http.get(
         Uri.parse('$api/api/tutors/${widget.tutorId}'),
       );
-      if (resp.statusCode == 200) {
-        final decoded = jsonDecode(resp.body);
-        if (decoded is Map) return decoded.cast<String, dynamic>();
+      if (byTutorResp.statusCode == 200) {
+        final decoded = jsonDecode(byTutorResp.body);
+        if (decoded is Map && decoded.isNotEmpty)
+          return decoded.cast<String, dynamic>();
+      }
+
+      // If the above returned nothing, try querying tutors by user_id (some endpoints return tutors list)
+      final byUserResp = await http.get(
+        Uri.parse('$api/api/tutors?user_id=${widget.tutorId}'),
+      );
+      if (byUserResp.statusCode == 200) {
+        final decoded2 = jsonDecode(byUserResp.body);
+        if (decoded2 is List && decoded2.isNotEmpty) {
+          final first = decoded2.first;
+          if (first is Map) return Map<String, dynamic>.from(first);
+        }
+        if (decoded2 is Map && decoded2.isNotEmpty)
+          return decoded2.cast<String, dynamic>();
       }
     } catch (_) {}
     return {};
   }
 
-  Future<List<Map<String, dynamic>>> _fetchSkills() async {
-    final api = dotenv.env['API_BASE_URL'] ?? '';
-    try {
-      final resp = await http.get(
-        Uri.parse('$api/api/tutors/${widget.tutorId}/skills'),
-      );
-      if (resp.statusCode == 200) {
-        final decoded = jsonDecode(resp.body);
-        if (decoded is List) {
-          final list =
-              decoded
-                  .map<Map<String, dynamic>>(
-                    (e) => Map<String, dynamic>.from(e),
-                  )
-                  .toList();
-          list.sort((a, b) {
-            final pa = (a['popularity'] ?? a['count'] ?? 0);
-            final pb = (b['popularity'] ?? b['count'] ?? 0);
-            return (pb as num).compareTo(pa as num);
-          });
-          return list;
+  Future<List<Map<String, dynamic>>> fetchTutorSessions() async {
+    final apiUrl = dotenv.env['API_BASE_URL'] ?? '';
+    // Resolve tutor id first
+    final tutor = await _futureTutor;
+    // Use tutors table primary key (tutor['id']) as the canonical tutor id.
+    // Do NOT use user_id here — the sessions.tutor_id must match tutors.id.
+    final resolvedId = (tutor['id'] ?? widget.tutorId).toString();
+    final url = Uri.parse('$apiUrl/api/sessions?tutor_id=$resolvedId');
+    final response = await http.get(url);
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+      // Client-side filter: only keep sessions whose session.tutor_id
+      // matches the tutors table id (resolvedId). We intentionally avoid
+      // matching on user_id or other fields.
+      final filtered =
+          data.where((item) {
+            final sid = (item['tutor_id'] ?? item['tutorId'] ?? '').toString();
+            return sid.isNotEmpty && sid == resolvedId;
+          }).toList();
+
+      // Deduplicate: prefer unique session id, then fallback to title+skillTag
+      final seen = <String>{};
+      final dedupedList = <dynamic>[];
+      for (final item in filtered) {
+        final sid =
+            (item['id'] ?? item['session_id'] ?? item['sessionId'] ?? '')
+                .toString();
+        if (sid.isNotEmpty) {
+          final key = 'S:$sid';
+          if (seen.contains(key)) continue;
+          seen.add(key);
+          dedupedList.add(item);
+          continue;
         }
+
+        final title = (item['title'] ?? '').toString().toLowerCase().trim();
+        final skillTag =
+            (item['skill_tag'] ?? '').toString().toLowerCase().trim();
+        final sig = 'X:$title|$skillTag';
+        if (seen.contains(sig)) continue;
+        seen.add(sig);
+        dedupedList.add(item);
       }
-    } catch (_) {}
+
+      final deduped = dedupedList;
+
+      // Debug: show whether backend returned sessions for other tutors and dedupe result
+      print(
+        '[TutorProfile] fetchTutorSessions: tutors.id=$resolvedId returned=${data.length} filtered=${filtered.length} deduped=${deduped.length}',
+      );
+
+      final mapped =
+          deduped.map<Map<String, dynamic>>((item) {
+            return {
+              'sessionId': (item['id'] ?? item['session_id'] ?? '').toString(),
+              'title': (item['title'] ?? '').toString(),
+              'price': '₱${item['price']?.toString() ?? ''}',
+              'tutorId': (item['tutor_id'] ?? '').toString(),
+              'tutor': (tutor['full_name'] ?? tutor['name'] ?? '').toString(),
+              'tutorImage':
+                  (tutor['profile_pic_url'] ?? tutor['profile_pic'] ?? '')
+                      .toString(),
+              'tutorBadge':
+                  (tutor['badge_url'] ?? tutor['badge'] ?? '').toString(),
+              'tutorBadgeIsNetwork': (tutor['badge_url'] ?? '')
+                  .toString()
+                  .startsWith('http'),
+              'image': 'assets/images/mainpage_pictures/place_holder.png',
+              'skillTag': (item['skill_tag'] ?? '').toString(),
+              'successfulSessions':
+                  int.tryParse(item['successful_sessions']?.toString() ?? '') ??
+                  0,
+              'rating':
+                  double.tryParse(item['rating']?.toString() ?? '') ?? 0.0,
+              'ratingCount':
+                  int.tryParse(item['rating_count']?.toString() ?? '') ?? 0,
+            };
+          }).toList();
+      return mapped.cast<Map<String, dynamic>>();
+    }
     return [];
+  }
+
+  Widget _buildSessionCard(
+    BuildContext context,
+    String title,
+    String price,
+    String tutor,
+    String tutorImage,
+    String image,
+    String tutorId,
+    String sessionId,
+    String tutorBadge,
+    bool tutorBadgeIsNetwork,
+    VoidCallback onTap,
+  ) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        splashColor: Colors.yellow.withOpacity(0.3),
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 4,
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
+                    image: DecorationImage(
+                      image: AssetImage(image),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: Text(
+                  price,
+                  style: const TextStyle(color: Colors.green, fontSize: 12),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: Colors.yellow,
+                            backgroundImage:
+                                (tutorImage.isNotEmpty && tutorImage != 'NULL')
+                                    ? (tutorImage.startsWith('http')
+                                        ? NetworkImage(tutorImage)
+                                            as ImageProvider
+                                        : AssetImage(tutorImage)
+                                            as ImageProvider)
+                                    : AssetImage(learnerProfilePicture)
+                                        as ImageProvider,
+                          ),
+                          if (tutorBadge.isNotEmpty)
+                            Positioned(
+                              right: -4,
+                              bottom: -4,
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    tutorBadgeIsNetwork
+                                        ? Image.network(
+                                          tutorBadge,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (c, e, s) =>
+                                                  const SizedBox.shrink(),
+                                        )
+                                        : Image.asset(
+                                          tutorBadge,
+                                          fit: BoxFit.cover,
+                                        ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tutor,
+                        style: const TextStyle(fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildAvatar(
@@ -247,101 +445,56 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
               },
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             const Text(
-              'Skills',
+              'Sessions',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-
             FutureBuilder<List<Map<String, dynamic>>>(
-              future: _futureSkills,
+              future: fetchTutorSessions(),
               builder: (context, snap) {
                 if (snap.connectionState == ConnectionState.waiting)
                   return const Center(child: CircularProgressIndicator());
-                final skills = snap.data ?? [];
-                if (skills.isEmpty) return const Text('No skills available');
-
+                final sessions = snap.data ?? [];
+                if (sessions.isEmpty) return const SizedBox.shrink();
                 return GridView.builder(
                   physics: const NeverScrollableScrollPhysics(),
                   shrinkWrap: true,
-                  itemCount: skills.length,
+                  itemCount: sessions.length,
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    childAspectRatio: 3 / 2,
+                    childAspectRatio: 0.75,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
                   ),
                   itemBuilder: (context, index) {
-                    final s = skills[index];
-                    final title = s['name'] ?? s['skill'] ?? 'Skill';
-                    final pop = s['popularity'] ?? s['count'] ?? 0;
-                    final imgRaw = s['image'] ?? s['image_url'] ?? '';
-                    final n = _normalizeImage(imgRaw);
-                    final isNet = n['isNetwork'] == true;
-                    final img = n['value'] ?? '';
-
-                    return Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: InkWell(
-                        onTap: () {},
-                        child: Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child:
-                                    img.isEmpty
-                                        ? Container(color: Colors.grey.shade200)
-                                        : isNet
-                                        ? Image.network(
-                                          img,
-                                          width: double.infinity,
-                                          fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (_, __, ___) => Container(
-                                                color: Colors.grey.shade200,
-                                              ),
-                                        )
-                                        : Image.asset(
-                                          img,
-                                          width: double.infinity,
-                                          fit: BoxFit.cover,
-                                        ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
+                    final s = sessions[index];
+                    return _buildSessionCard(
+                      context,
+                      s['title'] ?? '',
+                      s['price'] ?? '',
+                      s['tutor'] ?? '',
+                      s['tutorImage'] ?? '',
+                      s['image'] ??
+                          'assets/images/mainpage_pictures/place_holder.png',
+                      s['tutorId'] ?? '',
+                      s['sessionId'] ?? '',
+                      s['tutorBadge'] ?? '',
+                      s['tutorBadgeIsNetwork'] == true,
+                      () {
+                        final sessionId = s['sessionId'] ?? '';
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder:
+                                (context) => TutorSessionScreen(
+                                  sessionId: sessionId,
+                                  requestSessionPrice: s['price'] ?? '₱50',
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Popularity: $pop',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
-                                    size: 12,
-                                    color: Colors.grey,
-                                  ),
-                                ],
-                              ),
-                            ],
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     );
                   },
                 );

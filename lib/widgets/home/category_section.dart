@@ -56,58 +56,90 @@ class _CategorySectionState extends State<CategorySection> {
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body);
         if (decoded is List) {
-          return decoded.map<Map<String, dynamic>>((e) {
-            final rawId =
-                e['id'] ?? e['tutor_id'] ?? e['user_id'] ?? e['tutorId'] ?? '';
-            final tutorId = rawId != null ? rawId.toString() : '';
-            final name = (e['full_name'] ?? e['name'] ?? '').toString();
-            final category =
-                (e['category_name'] ?? e['category'] ?? '').toString();
+          // Map incoming entries then remove duplicates by resolved id
+          final mapped =
+              decoded.map<Map<String, dynamic>>((e) {
+                // Prefer user_id first (the backend's /api/tutors currently expects
+                // a users.user_id). Fall back to tutor_id, id, then user_id if needed.
+                final rawId =
+                    e['user_id'] ??
+                    e['tutor_id'] ??
+                    e['tutorId'] ??
+                    e['id'] ??
+                    '';
+                final tutorId = rawId != null ? rawId.toString() : '';
+                final name = (e['full_name'] ?? e['name'] ?? '').toString();
+                final category =
+                    (e['category_name'] ?? e['category'] ?? '').toString();
 
-            final rawImg =
-                e['profile_image'] ??
-                e['profile_pic_url'] ??
-                e['profile_pic'] ??
-                e['image'] ??
-                '';
-            final norm = _normalizeImage(rawImg);
+                final rawImg =
+                    e['profile_image'] ??
+                    e['profile_pic_url'] ??
+                    e['profile_pic'] ??
+                    e['image'] ??
+                    '';
+                final norm = _normalizeImage(rawImg);
 
-            final rawBorder =
-                e['profile_border_url'] ?? e['profile_border'] ?? '';
-            final borderNorm = _normalizeImage(rawBorder);
+                final rawBorder =
+                    e['profile_border_url'] ?? e['profile_border'] ?? '';
+                final borderNorm = _normalizeImage(rawBorder);
 
-            final rawBadge = e['badge_url'] ?? e['badge'] ?? '';
-            final badgeNorm = _normalizeImage(rawBadge);
+                final rawBadge = e['badge_url'] ?? e['badge'] ?? '';
+                final badgeNorm = _normalizeImage(rawBadge);
 
-            return {
-              'id': tutorId,
-              'name': name.isNotEmpty ? name : 'Unknown',
-              'category': category.isNotEmpty ? category : 'General',
-              'image': norm['value'] ?? '',
-              'isNetwork': norm['isNetwork'] == true,
-              'border': borderNorm['value'] ?? '',
-              'borderIsNetwork': borderNorm['isNetwork'] == true,
-              'badge': badgeNorm['value'] ?? '',
-              'badgeIsNetwork': badgeNorm['isNetwork'] == true,
-              'onTap': () {
-                if (tutorId.isNotEmpty) {
-                  final parsed = int.tryParse(tutorId);
-                  if (parsed != null && parsed > 0) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => TutorProfileScreen(tutorId: parsed),
-                      ),
-                    );
-                  } else {
-                    widget.onCategoryTap?.call();
-                  }
-                } else {
-                  widget.onCategoryTap?.call();
-                }
-              },
-            };
-          }).toList();
+                return {
+                  'id': tutorId,
+                  // keep original tutor_id (table id) when available
+                  'tutorTableId': (e['tutor_id'] ?? e['id'] ?? '')?.toString(),
+                  'name': name.isNotEmpty ? name : 'Unknown',
+                  'category': category.isNotEmpty ? category : 'General',
+                  'image': norm['value'] ?? '',
+                  'isNetwork': norm['isNetwork'] == true,
+                  'border': borderNorm['value'] ?? '',
+                  'borderIsNetwork': borderNorm['isNetwork'] == true,
+                  'badge': badgeNorm['value'] ?? '',
+                  'badgeIsNetwork': badgeNorm['isNetwork'] == true,
+                  'onTap': () {
+                    if (tutorId.isNotEmpty) {
+                      final parsed = int.tryParse(tutorId);
+                      if (parsed != null && parsed > 0) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => TutorProfileScreen(tutorId: parsed),
+                          ),
+                        );
+                      } else {
+                        widget.onCategoryTap?.call();
+                      }
+                    } else {
+                      widget.onCategoryTap?.call();
+                    }
+                  },
+                };
+              }).toList();
+
+          // Remove duplicates keeping first occurrence; use id when available
+          final seen = <String>{};
+          final unique = <Map<String, dynamic>>[];
+          for (final t in mapped) {
+            final tutorTableId = (t['tutorTableId'] ?? '').toString();
+            final userId = (t['id'] ?? '').toString();
+            final name = (t['name'] ?? '').toString();
+            final image = (t['image'] ?? '').toString();
+
+            // Dedup priority: tutorTableId -> userId -> name|image signature
+            final key =
+                tutorTableId.isNotEmpty
+                    ? 'T:$tutorTableId'
+                    : (userId.isNotEmpty ? 'U:$userId' : 'N:${name}|${image}');
+
+            if (seen.contains(key)) continue;
+            seen.add(key);
+            unique.add(t);
+          }
+
+          return unique;
         }
       }
     } catch (e) {

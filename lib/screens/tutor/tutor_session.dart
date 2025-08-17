@@ -4,8 +4,6 @@ import 'package:skillhive/models/feedback.dart';
 import 'package:skillhive/models/session_info.dart';
 import 'package:skillhive/api/fetch_session_info.dart';
 import 'package:skillhive/api/fetch_tutor_and_feedback.dart';
-import 'package:skillhive/models/available_time.dart';
-import 'package:skillhive/widgets/tutor/available_time_card.dart';
 import '../cart/book_session_sheet.dart';
 import 'package:skillhive/screens/tutor/screen_reviews.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -107,6 +105,15 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
           'user_id': embeddedTutorUserId,
           'full_name': embeddedTutorFullName,
           'profile_pic_url': embeddedTutorProfile,
+          'rating': raw['tutor_rating'] ?? raw['tutor_rating'] ?? raw['rating'],
+          'successful_sessions':
+              raw['tutor_successful_sessions'] ??
+              raw['tutor_successful_sessions'] ??
+              raw['successful_sessions'],
+          'chat_response':
+              raw['tutor_chat_response'] ??
+              raw['tutor_chat_response'] ??
+              raw['chat_response'],
         });
       } else {
         // No embedded tutor data; use safe default tutor (do not call external API)

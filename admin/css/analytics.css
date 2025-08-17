@@ -193,19 +193,28 @@ body {
     letter-spacing: 0.5px;
 }
 .chart-placeholder {
-    height: 180px;
+    height: auto;
     background: #eaf2fa;
     border-radius: 8px;
     margin-bottom: 1rem;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     color: #bbb;
-    font-size: 2rem;
+    font-size: 1rem;
     font-weight: 400;
     border: 2px dashed #bfc9d9;
     position: relative;
+    padding: 8px;
 }
+
+.chart-placeholder canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+}
+
+.card .chart-placeholder { min-height: 200px; }
 .export-btn {
     background: var(--accent);
     color: #fff;

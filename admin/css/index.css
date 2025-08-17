@@ -28,7 +28,20 @@ body {
     display: flex;
     flex-direction: column;
     padding: 1.5rem 1rem;
+    transition: width 180ms ease, transform 180ms ease;
 }
+
+/* Collapsed sidebar state */
+.sidebar.collapsed {
+    width: 64px;
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+}
+.sidebar.collapsed .skillhive-brand,
+.sidebar.collapsed .nav a span:not(.nav-icon) { display: none; }
+.sidebar.collapsed .nav a { justify-content: center; }
+.sidebar.collapsed .brand .logo { font-size: 1.6rem; }
+
 .brand {
     display: flex;
     align-items: center;
@@ -223,18 +236,30 @@ body {
     letter-spacing: 0.5px;
 }
 .chart-placeholder {
-    height: 180px;
+    height: auto;
     background: #eaf2fa;
     border-radius: 8px;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     color: #bbb;
-    font-size: 2rem;
+    font-size: 1rem;
     font-weight: 400;
     border: 2px dashed #bfc9d9;
     position: relative;
+    padding: 8px;
 }
+
+/* Canvas should fill the placeholder area */
+.chart-placeholder canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+}
+
+/* Provide a sensible min-height for charts */
+.chart-card .chart-placeholder { min-height: 200px; }
+.chart-card.small .chart-placeholder { min-height: 140px; }
 @media (max-width: 900px) {
     .dashboard {
         flex-direction: column;
@@ -271,3 +296,29 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+/* Recent pending registrations card (dashboard) */
+.recent-panel {
+    margin-top: 1.5rem;
+    background: var(--card-bg);
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+}
+.recent-panel h2 {
+    margin: 0 0 0.6rem 0;
+    font-size: 1.2rem;
+    color: var(--primary);
+}
+.recent-list ul { list-style: disc; margin: 0.4rem 0 0 1.1rem; padding: 0; }
+.recent-list li { margin: 0.55rem 0; }
+.recent-list a { color: #6c5ce7; font-weight:600; text-decoration: none; }
+.recent-list a:hover { text-decoration: underline; }
+.recent-list small { color: #8892a3; margin-left: 8px; font-weight: 400; }
+
+/* Sidebar small badge (consistent placement) */
+.nav a .badge { background: #ff6b6b; color: #fff; padding: 2px 8px; border-radius: 12px; margin-left: auto; font-size: 0.85rem; }
+
+/* Make dashboard metric numbers a bit softer */
+.metric-card .number { color: #123; }

@@ -1,0 +1,32 @@
+body { font-family: Arial, Helvetica, sans-serif; background:#f7f9fb; color:#222; }
+.container { max-width:1100px; margin:32px auto; background:#fff; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.06); border-radius:6px; }
+h1 { margin:0 0 16px 0; font-size:20px; }
+.regs { width:100%; border-collapse:collapse; }
+.regs th, .regs td { padding:8px 10px; border-bottom:1px solid #eee; text-align:left; }
+.regs th { background:#fafafa; font-weight:600; }
+.btn { display:inline-block; padding:6px 10px; margin-right:6px; border-radius:4px; border:1px solid #ccc; background:#fff; cursor:pointer; }
+.btn.approve { background:#2e7d32; color:#fff; border-color:#256026; }
+.btn.reject { background:#c62828; color:#fff; border-color:#a91d1d; }
+.empty { color:#666; }
+.modal { position:fixed; left:0; top:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.4); }
+.modal-content { background:#fff; padding:16px; border-radius:6px; width:420px; box-shadow:0 6px 20px rgba(0,0,0,0.2); }
+.modal-actions { margin-top:12px; text-align:right; }
+textarea { width:100%; box-sizing:border-box; padding:8px; }
+
+.badge { background:#c62828; color:#fff; padding:2px 6px; border-radius:12px; font-size:0.85em; margin-left:8px; }
+
+/* Popover styles for non-blocking reject box */
+.popover { box-shadow:0 6px 18px rgba(0,0,0,0.12); z-index:9999; }
+.popover-content { background:#fff; padding:12px; border-radius:8px; width:360px; }
+
+/* row highlight */
+.highlight { animation: highlightFade 1.8s ease forwards; }
+@keyframes highlightFade {
+	0% { background: rgba(108,108,255,0.10); }
+	40% { background: rgba(108,108,255,0.08); }
+	100% { background: transparent; }
+}
+
+/* refine link styles in pending list */
+.regs a { color: #6c5ce7; text-decoration: none; }
+.regs a:hover { text-decoration: underline; }

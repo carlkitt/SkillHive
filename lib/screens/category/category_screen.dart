@@ -126,7 +126,30 @@ class _CategoryScreenState extends State<CategoryScreen> {
             })
             .toList();
 
-    return mapped;
+    // Deduplicate mapped sessions: prefer unique sessionId, then fall back
+    // to a signature of tutorId|title|skillTag to collapse visually identical items.
+    final seen = <String>{};
+    final List<Map<String, dynamic>> uniqueList = [];
+    for (final m in mapped) {
+      final sessionId = (m['sessionId'] ?? '').toString();
+      if (sessionId.isNotEmpty) {
+        final key = 'S:$sessionId';
+        if (seen.contains(key)) continue;
+        seen.add(key);
+        uniqueList.add(m);
+        continue;
+      }
+
+      final tutorId = (m['tutorId'] ?? '').toString();
+      final title = (m['title'] ?? '').toString().toLowerCase().trim();
+      final skillTag = (m['skillTag'] ?? '').toString().toLowerCase().trim();
+      final sig = 'X:$tutorId|$title|$skillTag';
+      if (seen.contains(sig)) continue;
+      seen.add(sig);
+      uniqueList.add(m);
+    }
+
+    return uniqueList;
   }
 
   List<Map<String, dynamic>> _sortSessions(List<Map<String, dynamic>> list) {

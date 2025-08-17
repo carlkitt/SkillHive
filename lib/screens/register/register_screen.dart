@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../login.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../../data/mock_data.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -32,8 +34,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _usernameErrorMsg;
   String? _passwordErrorMsg;
 
-  // Dummy database simulation
-  final _studentDb = mockStudentDb;
+  // Dummy database simulation (used only for username demo)
   final _usedUsernames = mockUsedUsernames;
 
   void _nextStep1() {
@@ -57,17 +58,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         }
         return;
       }
-
-      if (!_studentDb.containsKey(id)) {
-        _studentIdError = true;
-        _studentIdErrorMsg = "Student ID not found in database";
-        return;
-      }
-      if (_studentDb[id]!.toLowerCase() != name.toLowerCase()) {
-        _fullNameError = true;
-        _fullNameErrorMsg = "Full Name does not match Student ID";
-        return;
-      }
+      // Student ID existence/name matching validation removed to allow
+      // registrations without pre-existing student DB check.
       _step = 1;
     });
   }
@@ -118,28 +110,99 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
 
-      // Success
+      _submitRegistration();
+    });
+  }
+
+  Future<void> _submitRegistration() async {
+    final studentId = _studentIdController.text.trim();
+    final fullName = _fullNameController.text.trim();
+    final role = _role;
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+
+    final body = json.encode({
+      'student_id': studentId,
+      'full_name': fullName,
+      'role': role,
+      'username': username,
+      'password': password,
+    });
+
+    final uri = Uri.parse('http://192.168.31.188:3000/api/registrations');
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final res = await http
+          .post(uri, body: body, headers: {'Content-Type': 'application/json'})
+          .timeout(const Duration(seconds: 10));
+      Navigator.of(context).pop(); // remove progress
+      if (res.statusCode == 200) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder:
+              (_) => AlertDialog(
+                title: const Text('Submitted'),
+                content: const Text('Registration submitted for admin review.'),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(builder: (_) => LoginScreen()),
+                      );
+                    },
+                    child: const Text('Continue'),
+                  ),
+                ],
+              ),
+        );
+      } else if (res.statusCode == 409) {
+        // username already requested
+        setState(() {
+          _usernameError = true;
+          _usernameErrorMsg = 'Username already taken';
+        });
+      } else {
+        final js = json.decode(res.body);
+        final err = js['error'] ?? 'Server error';
+        showDialog(
+          context: context,
+          builder:
+              (_) => AlertDialog(
+                title: const Text('Error'),
+                content: Text(err),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('OK'),
+                  ),
+                ],
+              ),
+        );
+      }
+    } catch (e) {
+      Navigator.of(context).pop();
       showDialog(
         context: context,
-        barrierDismissible: false,
         builder:
             (_) => AlertDialog(
-              title: const Text("Congratulations!"),
-              content: const Text("Your account has been created."),
+              title: const Text('Network error'),
+              content: Text(e.toString()),
               actions: [
                 TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop(); // close dialog
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => LoginScreen()),
-                    );
-                  },
-                  child: const Text("Continue"),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('OK'),
                 ),
               ],
             ),
       );
-    });
+    }
   }
 
   Widget _buildTopNav() {
