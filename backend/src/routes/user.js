@@ -12,6 +12,31 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET /api/user/search?q=... - search users by id, username or full_name
+router.get('/search', async (req, res) => {
+  const q = (req.query.q || '').toString().trim();
+  if (!q) return res.json([]);
+  try {
+    const like = `%${q}%`;
+    // Use the exported pool from the users model to run a safe parameterized query
+    const [rows] = await users.pool.query(
+      'SELECT * FROM users WHERE user_id = ? OR username LIKE ? OR full_name LIKE ? LIMIT 50',
+      [q, like, like]
+    );
+    if (!rows || rows.length === 0) return res.status(404 ).json({ error: 'User not found' });
+    const mapped = rows.map(r => {
+      const normalized = Object.assign({}, r);
+      normalized.id = r.user_id ?? r.id ?? '';
+      normalized.profile_pic_url = (r.profile_pic_url || r.profile_pic || r.profile_picture || '').toString();
+      return normalized;
+    });
+    res.json(mapped);
+  } catch (err) {
+    console.error('Error searching users:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // GET /api/user/:id - return single user
 router.get('/:id', async (req, res) => {
   const { id } = req.params;

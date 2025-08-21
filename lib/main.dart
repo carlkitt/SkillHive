@@ -28,19 +28,42 @@ Future<String?> getInitialRoute() async {
 }
 
 void main() async {
-  print("Loading .env file...");
-  await dotenv.load(fileName: ".env");
-  print("Loaded .env file successfully.");
+  // Ensure binding is initialized before any async/plugin calls
   WidgetsFlutterBinding.ensureInitialized();
-  final initialRoute = await getInitialRoute() ?? '/login';
 
-  // Print and capture Flutter errors with stack traces
+  // Load dotenv safely (do not fail startup if .env missing)
+  try {
+    await dotenv.load(fileName: ".env");
+    print("Loaded .env file successfully.");
+  } catch (e) {
+    print("dotenv load error: $e");
+  }
+
+  // Make Flutter errors visible and render a friendly error widget instead of a black screen
   FlutterError.onError = (details) {
     FlutterError.dumpErrorToConsole(details);
-    // Also print exception and stack for visibility
     print('FLUTTER ERROR: ' + details.exceptionAsString());
     if (details.stack != null) print(details.stack);
   };
+
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Material(
+      color: Colors.white,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'Unexpected UI error:\n${details.exception}',
+            style: const TextStyle(color: Colors.red),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+  };
+
+  // Resolve the initial route after binding is ready
+  final initialRoute = await getInitialRoute() ?? '/login';
 
   runZonedGuarded(
     () {

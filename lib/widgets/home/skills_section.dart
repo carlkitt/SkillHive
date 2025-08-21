@@ -102,7 +102,14 @@ class SkillsSection extends StatelessWidget {
               return idsMatch && roleOk;
             }).toList();
         if (matches.isNotEmpty) {
-          tutorObj = matches.first;
+          // Prefer a match where the candidateId equals the canonical session tutor id
+          final preferred = matches.firstWhere((t) {
+            final candidateId =
+                (t['user_id'] ?? t['id'] ?? t['userId'] ?? '').toString();
+            return candidateId == tutorIdStr;
+          }, orElse: () => matches.first);
+          // Ensure we have a mutable Map<String, dynamic>
+          tutorObj = Map<String, dynamic>.from(preferred);
         }
       }
 

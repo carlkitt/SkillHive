@@ -3,6 +3,7 @@ import '../../login.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../../data/mock_data.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({Key? key}) : super(key: key);
@@ -129,7 +130,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       'password': password,
     });
 
-    final uri = Uri.parse('http://192.168.31.188:3000/api/registrations');
+    final uri = Uri.parse('${dotenv.env['API_BASE_URL']}/api/registrations');
 
     showDialog(
       context: context,

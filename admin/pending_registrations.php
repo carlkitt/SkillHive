@@ -9,6 +9,12 @@ $dbName = 'skillhivedb';
 
 session_start();
 
+// Ensure CSRF token is present for POST forms
+if (empty($_SESSION['csrf_token'])) {
+  try { $_SESSION['csrf_token'] = bin2hex(random_bytes(16)); } catch (Exception $e) { $_SESSION['csrf_token'] = bin2hex(mt_rand()); }
+}
+$csrf = $_SESSION['csrf_token'];
+
 // Require admin session; fall back to Basic Auth if no session
 if (empty($_SESSION['admin_logged_in'])) {
   // basic auth fallback (insecure, but helpful for quick setup)
@@ -43,6 +49,21 @@ if ($mysqli->connect_errno) {
 
 // Handle approve/reject actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id'])) {
+  // CSRF validation
+  if (empty($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    http_response_code(400);
+    $posted = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '(none)';
+    $expected = isset($_SESSION['csrf_token']) ? $_SESSION['csrf_token'] : '(none)';
+    $sid = session_id();
+    $cookie = isset($_COOKIE[session_name()]) ? $_COOKIE[session_name()] : '(no session cookie)';
+    $isLocal = (isset($_SERVER['REMOTE_ADDR']) && in_array($_SERVER['REMOTE_ADDR'], ['127.0.0.1','::1'])) || (isset($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'localhost') !== false);
+    if ($isLocal) {
+      echo "Invalid CSRF token\nPosted: {$posted}\nExpected: {$expected}\nSession ID: {$sid}\nSession cookie: {$cookie}";
+    } else {
+      echo "Invalid CSRF token";
+    }
+    exit;
+  }
   $id = (int)$_POST['id'];
   $actionReq = $_POST['action'];
   $notes = isset($_POST['notes']) ? $_POST['notes'] : null;
@@ -201,6 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id'
                     <form method="post" style="display:inline">
                       <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
                       <input type="hidden" name="action" value="approve">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
                       <button class="btn approve">Approve</button>
                     </form>
                     <button class="btn toggle-reject" data-id="<?= (int)$row['id'] ?>">Reject</button>
@@ -218,6 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id'
               <form method="post">
                 <input type="hidden" name="id" id="rejectId" value="">
                 <input type="hidden" name="action" value="reject">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
                 <label style="display:block;margin-bottom:6px;font-size:0.95em;color:#333">Notes (optional)</label>
                 <textarea name="notes" rows="4" style="width:100%;box-sizing:border-box;padding:6px;margin-bottom:8px"></textarea>
                 <div class="modal-actions" style="text-align:right">

@@ -138,7 +138,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
   // simple CSRF check
   if (empty($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
     http_response_code(400);
-    echo "Invalid CSRF token";
+    // Helpful debug information when developing locally
+    $posted = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '(none)';
+    $expected = isset($_SESSION['csrf_token']) ? $_SESSION['csrf_token'] : '(none)';
+    $sid = session_id();
+    $cookie = isset($_COOKIE[session_name()]) ? $_COOKIE[session_name()] : '(no session cookie)';
+    // Only reveal debug details on localhost to avoid leaking tokens in production
+    $isLocal = (isset($_SERVER['REMOTE_ADDR']) && in_array($_SERVER['REMOTE_ADDR'], ['127.0.0.1','::1'])) || (isset($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'localhost') !== false);
+    if ($isLocal) {
+      echo "Invalid CSRF token\nPosted: {$posted}\nExpected: {$expected}\nSession ID: {$sid}\nSession cookie: {$cookie}";
+    } else {
+      echo "Invalid CSRF token";
+    }
     exit;
   }
 
@@ -188,8 +199,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
   log_action($mysqli, $adminId, $pending_id, $newId, 'create_enrolled', 'created enrolled from pending');
     }
   } elseif ($action === 'approve_and_create_user') {
+    // Read pending_id and reuse the existing approve flow from pending_registrations.php
+    $pending_id = isset($_POST['pending_id']) ? (int)$_POST['pending_id'] : null;
     // Reuse the existing approve flow from pending_registrations.php by redirecting to that page with a flag
-    header('Location: pending_registrations.php#id-' . $pending_id);
+    header('Location: pending_registrations.php' . ($pending_id ? '#id-' . $pending_id : ''));
     exit;
   }
 
@@ -363,6 +376,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                   <input type="hidden" name="pending_id" value="<?= (int)$p['id'] ?>">
                   <input type="hidden" name="enrolled_id" value="<?= (int)$best['id'] ?>">
                   <input type="hidden" name="score" value="<?= (int)$score ?>">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
                   <button class="btn">Link</button>
                 </form>
               <?php endif; ?>
@@ -370,12 +384,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
               <form method="post" style="display:inline">
                 <input type="hidden" name="action" value="create_enrolled">
                 <input type="hidden" name="pending_id" value="<?= (int)$p['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
                 <button class="btn">Create Enrolled</button>
               </form>
 
               <form method="post" style="display:inline">
                 <input type="hidden" name="action" value="approve_and_create_user">
                 <input type="hidden" name="pending_id" value="<?= (int)$p['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
                 <button class="btn confirm">Approve →</button>
               </form>
             </td>
