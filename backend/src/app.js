@@ -36,7 +36,8 @@ const tutorsRoutes = require('./routes/tutors');
 const sessionsRoutes = require('./routes/sessions');
 const registrationsRoutes = require('./routes/registrations');
 const conversationRoutes = require('./routes/conversation');
-//const availableTimeRoutes = require('./availableTimeRoutes');
+const availableTimeRoutes = require('./routes/availableTimeRoutes');
+const bookingsRoutes = require('./routes/bookings');
 const feedbackRoutes = require('./routes/feedback');
 const featuredTutorsRoutes = require('./routes/featured_tutors');
 
@@ -65,6 +66,8 @@ app.use('/api/feedback', feedbackRoutes);
 app.use('/api/featured_tutors', featuredTutorsRoutes);
 app.use('/api/conversation', conversationRoutes);
 app.use('/api/message', messageRoutes);
+app.use('/api', availableTimeRoutes);
+app.use('/api/bookings', bookingsRoutes);
 
 // =======================
 // Server Start (with WebSocket)

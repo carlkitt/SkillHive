@@ -15,7 +15,11 @@ router.get('/', async (req, res) => {
             s.rating,
             s.rating_count,
             -- embed tutor fields: prefer tutors table, fall back to users
-            COALESCE(t.id, u.user_id) AS tutor_user_id,
+            -- Return the actual user id for the tutor. Prefer the tutors.user_id
+            -- (which references the users table) over tutors.id (the tutors PK),
+            -- otherwise the client may receive the tutors table primary key
+            -- instead of the user's id and open chats with the wrong recipient.
+            COALESCE(t.user_id, u.user_id) AS tutor_user_id,
             -- expose tutors.id explicitly when the tutors table matched
             t.id AS tutor_table_id,
             COALESCE(t.full_name, u.full_name) AS tutor_full_name,
@@ -23,7 +27,7 @@ router.get('/', async (req, res) => {
             -- users table does not have rating column; prefer tutors.rating or session.rating
             COALESCE(t.rating, s.rating) AS tutor_rating,
             COALESCE(t.successful_sessions, s.successful_sessions) AS tutor_successful_sessions,
-            -- users table does not have chat_response column; prefer tutors.chat_response or empty string
+            -- users table does not have chat_response column;  prefer tutors.chat_response or empty string
             COALESCE(t.chat_response, '') AS tutor_chat_response
          FROM sessions s
          LEFT JOIN users u ON s.tutor_id = u.user_id
@@ -74,7 +78,8 @@ router.get('/:id', async (req, res) => {
               s.rating,
               s.rating_count,
               s.tutor_id,
-              COALESCE(t.id, u.user_id) AS tutor_user_id,
+              -- Ensure the session response exposes the true user id for the tutor.
+              COALESCE(t.user_id, u.user_id) AS tutor_user_id,
               t.id AS tutor_table_id,
               COALESCE(t.full_name, u.full_name) AS tutor_full_name,
               COALESCE(t.profile_pic_url, u.profile_pic_url) AS tutor_profile_url,

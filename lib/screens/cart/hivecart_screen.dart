@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../data/mock_cart_sessions.dart'; // Import the mock data
+import '../../data/mock_cart_sessions.dart'; // kept as initial fallback if empty
+import 'package:provider/provider.dart';
+import '../../providers/cart_provider.dart';
+import '../../services/hive_cart_repository.dart';
 import 'book_session_sheet.dart'; // <-- Add this import
 
 class HiveCartScreen extends StatefulWidget {
@@ -14,16 +17,26 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
   @override
   void initState() {
     super.initState();
-    selected = List.filled(cartSessions.length, false);
+    // load provider's cart
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = Provider.of<CartProvider>(context, listen: false);
+      provider.load();
+    });
+  }
+
+  Future<void> _saveFallbackCart() async {
+    await HiveCartRepository.save(cartSessions);
   }
 
   int get selectedCount => selected.where((v) => v).length;
 
   @override
   Widget build(BuildContext context) {
-    // Ensure selected list always matches the session count
-    if (selected.length != cartSessions.length) {
-      selected = List.filled(cartSessions.length, false);
+    // Ensure selected list always matches the session count (driven by provider)
+    final provider = Provider.of<CartProvider>(context);
+    final items = provider.items.isNotEmpty ? provider.items : cartSessions;
+    if (selected.length != items.length) {
+      selected = List.filled(items.length, false);
     }
     return Scaffold(
       backgroundColor: Color(0xFFF6F6F6),
@@ -49,7 +62,7 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                 ),
                 SizedBox(width: 4),
                 Text(
-                  '(${cartSessions.length})',
+                  '(${items.length})',
                   style: TextStyle(fontSize: 20, color: Colors.black),
                 ),
                 Spacer(),
@@ -91,10 +104,10 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
           Expanded(
             child: ListView.separated(
               padding: EdgeInsets.all(8),
-              itemCount: cartSessions.length,
+              itemCount: items.length,
               separatorBuilder: (_, __) => SizedBox(height: 10),
               itemBuilder: (context, index) {
-                final session = cartSessions[index];
+                final session = items[index];
                 return CartSessionCard(
                   session: session,
                   isEditMode: isEditMode,
@@ -104,17 +117,29 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                       selected[index] = val;
                     });
                   },
-                  onDelete: () {
-                    setState(() {
-                      cartSessions.removeAt(index);
-                      selected.removeAt(index);
-                    });
+                  onDelete: () async {
+                    if (provider.items.isNotEmpty) {
+                      await provider.removeAt(index);
+                      setState(() {
+                        selected.removeAt(index);
+                      });
+                    } else {
+                      setState(() {
+                        cartSessions.removeAt(index);
+                        selected.removeAt(index);
+                      });
+                      await _saveFallbackCart();
+                    }
                   },
-                  onBook:
-                      () => showBookSessionSheet(
-                        context,
-                        session,
-                      ), // Use shared sheet
+                  onBook: () {
+                    // ensure session map includes session_id for filtering
+                    final wrapped = Map<String, dynamic>.from(session);
+                    wrapped['session_id'] =
+                        wrapped['session_id'] ??
+                        wrapped['id'] ??
+                        wrapped['sessionId'];
+                    showBookSessionSheet(context, wrapped);
+                  },
                 );
               },
             ),
@@ -163,19 +188,33 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                       ),
                       onPressed:
                           selected.any((v) => v)
-                              ? () {
-                                setState(() {
-                                  for (
-                                    int i = selected.length - 1;
-                                    i >= 0;
-                                    i--
-                                  ) {
-                                    if (selected[i]) {
-                                      cartSessions.removeAt(i);
-                                      selected.removeAt(i);
-                                    }
+                              ? () async {
+                                // collect indices to remove
+                                final toRemove = <int>[];
+                                for (int i = 0; i < selected.length; i++) {
+                                  if (selected[i]) toRemove.add(i);
+                                }
+                                // remove from highest to lowest to keep indices valid
+                                toRemove.sort((a, b) => b.compareTo(a));
+                                if (provider.items.isNotEmpty) {
+                                  for (final i in toRemove) {
+                                    await provider.removeAt(i);
                                   }
-                                  if (cartSessions.isEmpty) isEditMode = false;
+                                } else {
+                                  setState(() {
+                                    for (final i in toRemove) {
+                                      cartSessions.removeAt(i);
+                                    }
+                                  });
+                                  await _saveFallbackCart();
+                                }
+                                setState(() {
+                                  final len =
+                                      provider.items.isNotEmpty
+                                          ? provider.items.length
+                                          : cartSessions.length;
+                                  selected = List.filled(len, false);
+                                  if (len == 0) isEditMode = false;
                                 });
                               }
                               : null,
@@ -184,8 +223,129 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                   ],
                 ),
               )
-              : null,
+              : (items.isNotEmpty
+                  ? Container(
+                    color: Colors.white,
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Row(
+                      children: [
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red[400],
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: () => _confirmClear(context, provider),
+                          child: Text('Clear Cart'),
+                        ),
+                        Spacer(),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.amber,
+                            foregroundColor: Colors.black,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: () => _checkout(context, provider),
+                          child: Text('Checkout'),
+                        ),
+                      ],
+                    ),
+                  )
+                  : null),
     );
+  }
+
+  Future<void> _confirmClear(
+    BuildContext context,
+    CartProvider provider,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text('Clear cart?'),
+            content: Text('This will remove all items from your local cart.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text('Clear'),
+              ),
+            ],
+          ),
+    );
+    if (confirm == true) {
+      if (provider.items.isNotEmpty) {
+        await provider.clear();
+      } else {
+        setState(() {
+          cartSessions.clear();
+          selected = [];
+        });
+        await HiveCartRepository.save([]);
+      }
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Cart cleared')));
+      }
+    }
+  }
+
+  Future<void> _checkout(BuildContext context, CartProvider provider) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text('Proceed to checkout?'),
+            content: Text('This will clear your local cart after checkout.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text('Proceed'),
+              ),
+            ],
+          ),
+    );
+    if (confirm == true) {
+      // NOTE: server booking not implemented here. We simply clear local cart to
+      // represent a completed checkout. Integrate booking API here if needed.
+      if (provider.items.isNotEmpty) {
+        await provider.clear();
+      } else {
+        setState(() {
+          cartSessions.clear();
+          selected = [];
+        });
+        await HiveCartRepository.save([]);
+      }
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Checkout complete')));
+      }
+    }
   }
 }
 
@@ -259,6 +419,27 @@ class CartSessionCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        // Small 'Caught' badge when a chosen_slot exists
+                        if (session['chosen_slot'] != null)
+                          Container(
+                            margin: EdgeInsets.only(left: 8),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green[700],
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Caught',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     Row(
@@ -324,6 +505,19 @@ class CartSessionCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              // show chosen slot day/time when present
+                              if (session['chosen_slot'] != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: Text(
+                                    '${session['chosen_slot']['day'] ?? ''} • ${session['chosen_slot']['time'] ?? ''}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.black87,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ),
                               Text(
                                 session['course'],
                                 style: TextStyle(
@@ -399,14 +593,4 @@ class CartSessionCard extends StatelessWidget {
   }
 }
 
-// Add this helper widget at the end of the file (outside the class)
-Widget _timeChip(String label) {
-  return Container(
-    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: Colors.grey[300],
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(label, style: TextStyle(fontSize: 13, color: Colors.black87)),
-  );
-}
+// (removed unused helper)

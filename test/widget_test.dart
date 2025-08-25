@@ -12,8 +12,8 @@ import 'package:skillhive/main.dart';
 
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(SkillHiveApp());
+    // Build our app and trigger a frame. Provide the required initialRoute.
+    await tester.pumpWidget(SkillHiveApp(initialRoute: '/login'));
 
     // Verify that our counter starts at 0.
     expect(find.text('0'), findsOneWidget);

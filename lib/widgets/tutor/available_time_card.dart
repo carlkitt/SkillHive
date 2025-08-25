@@ -54,6 +54,15 @@ class AvailableTimeCard extends StatelessWidget {
                     ),
                 ],
               ),
+              // small session id hint for debugging/linking
+              if (slot.sessionId != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'session: ${slot.sessionId}',
+                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                  ),
+                ),
             ],
           ),
         ),

@@ -46,7 +46,12 @@ class Tutor {
     }
 
     return Tutor(
-      id: getString(['id', 'user_id', 'userId']),
+      // Prefer the database's user_id column when available (the tutors
+      // table has both an auto-increment id and a user_id referencing
+      // the users table). Use user_id first so downstream code that
+      // expects the actual user id (for messaging, conversation lookups)
+      // receives the correct value.
+      id: getString(['user_id', 'id', 'userId']),
       profileUrl: getString([
         'profileUrl',
         'profile_pic_url',

@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
-import '../../models/session_time_slot.dart';
-import '../../data/mock_time_slots.dart';
+import '../../models/available_time.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../models/voucher.dart';
-import '../../data/mock_vouchers.dart';
 
 Future<void> showBookSessionSheet(
   BuildContext context,
   Map<String, dynamic> session, {
-  List<SessionTimeSlot>? times,
+  List<AvailableTime>? times,
+
+  /// Optional async callback invoked when the user confirms a slot.
+  /// The callback receives a Map describing the chosen slot and session.
+  Future<void> Function(Map<String, dynamic> booking)? onConfirm,
+
+  /// Label for the confirm button. Defaults to 'Book'.
+  String confirmLabel = 'Book',
 }) {
-  final List<SessionTimeSlot> timeSlots = times ?? mockTimeSlots;
+  final List<AvailableTime>? timeSlots = times;
 
   return showModalBottomSheet(
     context: context,
@@ -18,19 +27,28 @@ Future<void> showBookSessionSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
     ),
     builder: (context) {
-      return _BookSessionSheetContent(session: session, timeSlots: timeSlots);
+      return _BookSessionSheetContent(
+        session: session,
+        timeSlots: timeSlots,
+        onConfirm: onConfirm,
+        confirmLabel: confirmLabel,
+      );
     },
   );
 }
 
 class _BookSessionSheetContent extends StatefulWidget {
   final Map<String, dynamic> session;
-  final List<SessionTimeSlot> timeSlots;
+  final List<AvailableTime>? timeSlots;
+  final Future<void> Function(Map<String, dynamic> booking)? onConfirm;
+  final String confirmLabel;
 
   const _BookSessionSheetContent({
     Key? key,
     required this.session,
-    required this.timeSlots,
+    this.timeSlots,
+    this.onConfirm,
+    this.confirmLabel = 'Book',
   }) : super(key: key);
 
   @override
@@ -42,12 +60,103 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
   int? selectedIndex;
   Voucher? selectedVoucher;
 
-  final List<Voucher> studentVouchers = mockVouchers;
+  List<Voucher> studentVouchers = [];
+
+  List<AvailableTime> _timeSlotsLocal = [];
+  bool _loadingTimes = false;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.timeSlots != null && widget.timeSlots!.isNotEmpty) {
+      _timeSlotsLocal = widget.timeSlots!;
+    } else {
+      _loadAvailableTimes();
+    }
+    // load user vouchers from inventory
+    _loadUserVouchers();
+  }
+
+  Future<void> _loadUserVouchers() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('user_id');
+      if (userId == null) return;
+      final apiBase =
+          dotenv.env['API_BASE_URL'] ?? 'http://192.168.31.188:3000';
+      final uri = Uri.parse('$apiBase/api/inventory/$userId');
+      final resp = await http.get(uri).timeout(const Duration(seconds: 5));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final vouchersData = List.from(data['vouchers'] ?? []);
+        studentVouchers =
+            vouchersData
+                .map(
+                  (v) => Voucher(
+                    id:
+                        (v['inventory_id'] ?? v['item_id'] ?? v['id'])
+                            .toString(),
+                    displayName: v['name']?.toString() ?? 'Voucher',
+                  ),
+                )
+                .toList();
+        setState(() {});
+      }
+    } catch (e) {
+      // ignore errors; leave vouchers empty
+    }
+  }
+
+  Future<void> _loadAvailableTimes() async {
+    setState(() {
+      _loadingTimes = true;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwt_token');
+      // Use env API_BASE_URL if set; fallback to local machine IP so Android devices/emulators can reach the host
+      final apiBase =
+          dotenv.env['API_BASE_URL'] ?? 'http://192.168.31.188:3000';
+      // include the /api prefix to match server routing
+      // include session_id to fetch only times for the session
+      final sid =
+          widget.session['session_id'] ??
+          widget.session['id'] ??
+          widget.session['sessionId'];
+      final uri = Uri.parse(
+        '$apiBase/api/available-times${sid != null ? '?session_id=$sid' : ''}',
+      );
+      final resp = await http
+          .get(
+            uri,
+            headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 5));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as List;
+        _timeSlotsLocal =
+            data
+                .map((m) => AvailableTime.fromMap(Map<String, dynamic>.from(m)))
+                .toList();
+        _loadError = null;
+      } else {
+        _timeSlotsLocal = [];
+        _loadError = 'Server returned ${resp.statusCode}';
+      }
+    } catch (e) {
+      _timeSlotsLocal = [];
+      _loadError = e.toString();
+    }
+    setState(() {
+      _loadingTimes = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
-    final timeSlots = widget.timeSlots;
+    final timeSlots = _timeSlotsLocal;
 
     return Padding(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 24),
@@ -123,22 +232,38 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
           ),
           SizedBox(height: 8),
-          ...List.generate(timeSlots.length, (i) {
-            final slot = timeSlots[i];
-            final isSelected = selectedIndex == i;
-            final isOngoing = slot.ongoing;
-            return GestureDetector(
-              onTap:
-                  isOngoing
-                      ? null
-                      : () {
-                        setState(() {
-                          selectedIndex = i;
-                        });
-                      },
-              child: _timeSlotTile(slot, isSelected, isOngoing),
-            );
-          }),
+          if (_loadingTimes)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(12.0),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (_loadError != null && timeSlots.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Text(
+                'Failed to load available times: $_loadError',
+                style: TextStyle(color: Colors.red),
+              ),
+            )
+          else
+            ...List.generate(timeSlots.length, (i) {
+              final slot = timeSlots[i];
+              final isSelected = selectedIndex == i;
+              final isOngoing = slot.ongoing;
+              return GestureDetector(
+                onTap:
+                    isOngoing
+                        ? null
+                        : () {
+                          setState(() {
+                            selectedIndex = i;
+                          });
+                        },
+                child: _timeSlotTile(slot, isSelected, isOngoing),
+              );
+            }),
           SizedBox(height: 18),
           Divider(thickness: 1),
           SizedBox(height: 8),
@@ -201,14 +326,32 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
               ),
               onPressed:
                   selectedIndex != null
-                      ? () {
+                      ? () async {
+                        final chosen = _timeSlotsLocal[selectedIndex!];
+                        final payload = {
+                          'session': session,
+                          'slot': {
+                            'id': chosen.id,
+                            'day': chosen.day,
+                            'time': chosen.time,
+                            'sessionId': chosen.sessionId,
+                          },
+                        };
+                        // close sheet first
                         Navigator.of(context).pop();
-                        // Add booking logic here if needed
-                        // selectedVoucher contains the voucher used, if any
+                        if (widget.onConfirm != null) {
+                          await widget.onConfirm!(payload);
+                        } else {
+                          // default behavior: just print chosen slot
+                          // ignore: avoid_print
+                          print(
+                            'Booking chosen slot: ${chosen.id} session:${chosen.sessionId}',
+                          );
+                        }
                       }
                       : null,
               child: Text(
-                'Book',
+                widget.confirmLabel,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 22,
@@ -223,7 +366,7 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
   }
 }
 
-Widget _timeSlotTile(SessionTimeSlot slot, bool isSelected, bool isOngoing) {
+Widget _timeSlotTile(AvailableTime slot, bool isSelected, bool isOngoing) {
   return Opacity(
     opacity: isOngoing ? 0.5 : 1.0,
     child: Container(
@@ -254,7 +397,7 @@ Widget _timeSlotTile(SessionTimeSlot slot, bool isSelected, bool isOngoing) {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  slot.label,
+                  '${slot.day}, ${slot.time}',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -265,7 +408,7 @@ Widget _timeSlotTile(SessionTimeSlot slot, bool isSelected, bool isOngoing) {
                 Row(
                   children: [
                     Text(
-                      'Booked: ${slot.booked}/${slot.total}',
+                      'Booked: ${slot.booked}/${slot.capacity}',
                       style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
                     if (isOngoing)

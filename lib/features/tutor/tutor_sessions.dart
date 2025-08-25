@@ -27,7 +27,14 @@ class TutorSessionScreen extends StatelessWidget {
     return SafeArea(
       child: IconButton(
         icon: const Icon(Icons.arrow_back, color: Colors.black, size: 28),
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () {
+          final nav = Navigator.of(context);
+          if (nav.canPop()) {
+            nav.pop();
+          } else {
+            nav.pushReplacementNamed('/main');
+          }
+        },
       ),
     );
   }
@@ -617,6 +624,7 @@ class TutorSessionScreen extends StatelessWidget {
                 onTap: () {
                   // Use the shared booking sheet
                   showBookSessionSheet(context, {
+                    'session_id': sessionInfo.id,
                     'sessionName': sessionInfo.title,
                     'tutorName': tutor.fullname,
                     'price': sessionInfo.price,

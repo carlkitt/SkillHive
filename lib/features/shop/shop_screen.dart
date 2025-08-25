@@ -5,7 +5,9 @@ import '../../../screens/shop/widgets/section_title.dart';
 import '../../../screens/shop/widgets/horizontal_list.dart';
 import '../../../screens/shop/widgets/shop_item.dart';
 import '../../../data/shop_mock_data.dart';
-import '../../../data/learner_profile.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/cart_provider.dart';
+// ...existing imports...
 
 class ShopScreen extends StatelessWidget {
   const ShopScreen({Key? key}) : super(key: key);
@@ -31,8 +33,21 @@ class ShopScreen extends StatelessWidget {
                     level: item['level'] ?? 0,
                     imagePath: item['imagePath'] ?? '',
                     userLevel: 0, // Provide actual userLevel if needed
-                    onTap: () {
-                      // TODO: Handle item tap
+                    onTap: () async {
+                      final provider = Provider.of<CartProvider>(
+                        context,
+                        listen: false,
+                      );
+                      await provider.add({
+                        'session_id':
+                            item['id'] ??
+                            DateTime.now().millisecondsSinceEpoch.toString(),
+                        'sessionName': item['title'] ?? 'Item',
+                        'tutorName': '',
+                        'price': item['points'] ?? 0,
+                        'image': item['imagePath'] ?? null,
+                      });
+                      Navigator.pushNamed(context, '/hivecart');
                     },
                   );
                 },
@@ -217,3 +232,5 @@ class ShopScreen extends StatelessWidget {
     );
   }
 }
+
+// Note: removed unused helper `getUserIdFromPrefs` which was flagged by analyzer.

@@ -8,7 +8,7 @@ import 'screens/leaderboard/leaderboard_screen.dart';
 //import 'models/session_info.dart';
 //import 'models/feedback.dart';
 //import 'models/tutor.dart';
-import 'data/mock_data.dart';
+// ...existing imports...
 import 'screens/home/main_screen.dart';
 import 'screens/cart/hivecart_screen.dart';
 import 'screens/messenger/_messenger_screen.dart';
@@ -20,6 +20,9 @@ import 'screens/shop/user_inventory_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:provider/provider.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'providers/cart_provider.dart';
 
 Future<String?> getInitialRoute() async {
   final prefs = await SharedPreferences.getInstance();
@@ -65,9 +68,21 @@ void main() async {
   // Resolve the initial route after binding is ready
   final initialRoute = await getInitialRoute() ?? '/login';
 
+  // init hive
+  try {
+    await Hive.initFlutter();
+  } catch (e) {
+    print('Hive init error: $e');
+  }
+
   runZonedGuarded(
     () {
-      runApp(SkillHiveApp(initialRoute: initialRoute));
+      runApp(
+        MultiProvider(
+          providers: [ChangeNotifierProvider(create: (_) => CartProvider())],
+          child: SkillHiveApp(initialRoute: initialRoute),
+        ),
+      );
     },
     (error, stack) {
       print('UNCAUGHT ZONE ERROR: $error');

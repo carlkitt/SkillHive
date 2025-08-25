@@ -7,6 +7,9 @@ import 'package:skillhive/api/fetch_tutor_and_feedback.dart';
 import '../cart/book_session_sheet.dart';
 import 'package:skillhive/screens/tutor/screen_reviews.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/screens/messenger/_messenger_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:skillhive/providers/cart_provider.dart';
 
 class TutorSessionScreen extends StatefulWidget {
   final String sessionId;
@@ -63,7 +66,6 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
 
     try {
       final raw = await fetchSessionRaw(sessionId);
-      print('SESSION RAW in _fetchScreenData: $raw');
       // Use embedded tutor info if available
       final embeddedTutorUserId =
           (raw['tutor_user_id'] ?? raw['tutor_userid'] ?? raw['tutor_id'])
@@ -98,28 +100,16 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
 
       // Always use embedded tutor data when available. Do NOT call /api/user/:id as a fallback.
       if (embeddedTutorUserId.isNotEmpty) {
-        print(
-          'Using embedded tutor data from session response: id=$embeddedTutorUserId name=$embeddedTutorFullName',
-        );
         tutor = Tutor.fromJson({
           'user_id': embeddedTutorUserId,
           'full_name': embeddedTutorFullName,
           'profile_pic_url': embeddedTutorProfile,
-          'rating': raw['tutor_rating'] ?? raw['tutor_rating'] ?? raw['rating'],
+          'rating': raw['tutor_rating'] ?? raw['rating'],
           'successful_sessions':
-              raw['tutor_successful_sessions'] ??
-              raw['tutor_successful_sessions'] ??
-              raw['successful_sessions'],
-          'chat_response':
-              raw['tutor_chat_response'] ??
-              raw['tutor_chat_response'] ??
-              raw['chat_response'],
+              raw['tutor_successful_sessions'] ?? raw['successful_sessions'],
+          'chat_response': raw['tutor_chat_response'] ?? raw['chat_response'],
         });
       } else {
-        // No embedded tutor data; use safe default tutor (do not call external API)
-        print(
-          'No embedded tutor data in session response; using default tutor.',
-        );
         tutor = _defaultTutor();
       }
     } catch (e, st) {
@@ -132,12 +122,8 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
       // Only fetch feedbacks when we have a valid tutor id to avoid 404 calls
       if (tutor.id.isNotEmpty) {
         final fetchedFeedbacks = await fetchFeedbacks(sessionInfo.id, tutor.id);
-        print(
-          'FETCHED feedbacks runtimeType=${fetchedFeedbacks.runtimeType} length=${fetchedFeedbacks.length}',
-        );
         feedbacks = fetchedFeedbacks;
       } else {
-        print('Skipping feedback fetch because tutor.id is empty');
         feedbacks = <FeedbackModel>[];
       }
     } catch (e, st) {
@@ -154,7 +140,15 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
       padding: const EdgeInsets.only(left: 4.0, top: 4.0, bottom: 4.0),
       child: IconButton(
         icon: const Icon(Icons.arrow_back, color: Colors.black, size: 28),
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () {
+          final nav = Navigator.of(context);
+          if (nav.canPop()) {
+            nav.pop();
+          } else {
+            // If there's nothing to pop (screen was opened as root), go back to main
+            nav.pushReplacementNamed('/main');
+          }
+        },
       ),
     );
   }
@@ -721,7 +715,22 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                 Expanded(
                   flex: 1,
                   child: InkWell(
-                    onTap: () {},
+                    onTap: () {
+                      // Open the chat screen so the logged-in user can message the session owner
+                      final int? recipientId =
+                          tutor.id.isNotEmpty ? int.tryParse(tutor.id) : null;
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder:
+                              (_) => ChatScreen(
+                                chatTitle: tutor.fullname,
+                                profilePic: tutor.profileUrl,
+                                initialMessages: <Map<String, dynamic>>[],
+                                recipientId: recipientId,
+                              ),
+                        ),
+                      );
+                    },
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -766,7 +775,44 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                 Expanded(
                   flex: 1,
                   child: InkWell(
-                    onTap: () {},
+                    onTap: () async {
+                      // Open booking sheet and allow the user to pick a slot.
+                      final sessionPayload = {
+                        'session_id': sessionInfo.id,
+                        'sessionName': sessionInfo.title,
+                        'tutorName': tutor.fullname,
+                        'price': sessionInfo.price.replaceFirst('₱', ''),
+                        'image':
+                            tutor.profileUrl.isNotEmpty
+                                ? tutor.profileUrl
+                                : null,
+                      };
+                      await showBookSessionSheet(
+                        context,
+                        sessionPayload,
+                        confirmLabel: 'Catch',
+                        onConfirm: (booking) async {
+                          // booking contains {'session': sessionPayload, 'slot': {id, day, time, sessionId}}
+                          final provider = Provider.of<CartProvider>(
+                            context,
+                            listen: false,
+                          );
+                          final slot = booking['slot'] as Map<String, dynamic>?;
+                          final sessionMap = Map<String, dynamic>.from(
+                            booking['session'] ?? sessionPayload,
+                          );
+                          if (slot != null) {
+                            sessionMap['chosen_slot'] = slot;
+                            sessionMap['session_id'] =
+                                sessionMap['session_id'] ??
+                                slot['sessionId'] ??
+                                sessionMap['sessionId'];
+                          }
+                          await provider.add(sessionMap);
+                          Navigator.pushNamed(context, '/hivecart');
+                        },
+                      );
+                    },
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -814,6 +860,7 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                   child: InkWell(
                     onTap: () {
                       showBookSessionSheet(context, {
+                        'session_id': sessionInfo.id,
                         'sessionName': sessionInfo.title,
                         'tutorName': tutor.fullname,
                         'price': sessionInfo.price.replaceFirst('₱', ''),

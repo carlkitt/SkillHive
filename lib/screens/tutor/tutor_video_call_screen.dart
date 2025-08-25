@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:jitsi_meet_wrapper/jitsi_meet_wrapper.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 Future<void> _requestPermissions() async {
   await Permission.camera.request();
@@ -18,10 +22,10 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
   bool micOn = true;
   bool camOn = true;
 
-  // Mock tutor and learners
-  final Map<String, dynamic> tutor = {
-    'name': 'Juan Deguzman',
-    'profile': 'assets/images/profile_tutor.png', // Replace with actual asset
+  // Tutor info (populated from current logged-in user where possible)
+  Map<String, dynamic> tutor = {
+    'name': 'You',
+    'profile': 'assets/images/profile_tutor.png', // fallback asset
     'badge': Icons.star,
     'color': Colors.yellow,
     'online': true,
@@ -58,9 +62,48 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
   @override
   void initState() {
     super.initState();
+    // Request permissions, then load current user and join meeting.
     _requestPermissions().then((_) {
-      _joinMeeting();
+      _loadCurrentUser().whenComplete(() => _joinMeeting());
     });
+  }
+
+  Future<void> _loadCurrentUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('user_id');
+      if (userId == null || userId.isEmpty) return;
+
+      final apiBase = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+      final uri = Uri.parse('$apiBase/api/user/$userId');
+      final resp = await http.get(uri);
+      if (resp.statusCode != 200) return;
+      final decoded = jsonDecode(resp.body);
+      // backend returns { user: { ... } } or a raw user object
+      final user =
+          decoded is Map && decoded.containsKey('user')
+              ? decoded['user']
+              : decoded;
+      if (user == null) return;
+
+      final name =
+          (user['full_name'] ?? user['fullname'] ?? user['username'] ?? '')
+              .toString();
+      final profile =
+          (user['profile_pic_url'] ??
+                  user['profile_pic'] ??
+                  user['profile_picture'] ??
+                  '')
+              .toString();
+
+      setState(() {
+        if (name.isNotEmpty) tutor['name'] = name;
+        if (profile.isNotEmpty) tutor['profile'] = profile;
+      });
+    } catch (e) {
+      // Non-fatal: keep defaults
+      print('Failed to load current user for video call: $e');
+    }
   }
 
   void _joinMeeting() {
