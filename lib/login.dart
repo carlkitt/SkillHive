@@ -13,18 +13,122 @@ import 'dart:async';
 Future<String?> getInitialRoute() async {
   final prefs = await SharedPreferences.getInstance();
   final token = prefs.getString('jwt_token');
-  return token != null ? '/main' : '/login';
+  final expired = await _isTokenExpiredOrMissing(token);
+  if (token == null || expired) {
+    // clear stale auth if present
+    try {
+      await prefs.remove('jwt_token');
+      await prefs.remove('user_id');
+      await prefs.remove('username');
+      await prefs.remove('full_name');
+    } catch (_) {}
+    return '/login';
+  }
+  return '/main';
 }
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final initialRoute = await getInitialRoute() ?? '/login';
-  runApp(SkillHiveApp(initialRoute: initialRoute));
+// Returns true when token is missing, malformed, or expired.
+Future<bool> _isTokenExpiredOrMissing(String? token) async {
+  if (token == null || token.isEmpty) return true;
+  try {
+    final parts = token.split('.');
+    if (parts.length != 3) return true;
+    var payload = parts[1];
+    // pad base64 if needed
+    final padLength = (4 - payload.length % 4) % 4;
+    payload = payload + '=' * padLength;
+    final decoded = utf8.decode(base64Url.decode(payload));
+    final Map<String, dynamic> map = jsonDecode(decoded);
+    final exp = map['exp'];
+    if (exp == null) return false; // no exp claim -> assume valid
+    final expInt = exp is int ? exp : int.tryParse(exp.toString());
+    if (expInt == null) return true;
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return nowSec >= expInt;
+  } catch (_) {
+    // treat decode errors as expired/malformed
+    return true;
+  }
 }
 
-class SkillHiveApp extends StatelessWidget {
+// Log out helper: set user inactive on server, clear prefs and navigate to login.
+Future<void> logoutUser(BuildContext context) async {
+  try {
+    await setUserStatus('inactive');
+  } catch (_) {}
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('jwt_token');
+    await prefs.remove('user_id');
+    await prefs.remove('username');
+    await prefs.remove('full_name');
+  } catch (_) {}
+  try {
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+  } catch (_) {}
+}
+
+Future<void> setUserStatus(String status) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('jwt_token');
+    final userId = prefs.getString('user_id');
+    if (token == null || userId == null) return;
+    final apiBase = dotenv.env['API_BASE_URL'] ?? '';
+    final uri =
+        apiBase.isNotEmpty
+            ? Uri.parse('$apiBase/api/user/status')
+            : Uri.parse('http://localhost:3000/api/user/status');
+    final resp = await http
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({'user_id': userId, 'status': status}),
+        )
+        .timeout(const Duration(seconds: 5));
+    debugPrint('[Status] set $status -> ${resp.statusCode} ${resp.body}');
+  } catch (e) {
+    debugPrint('[Status] error: $e');
+  }
+}
+
+class SkillHiveApp extends StatefulWidget {
   final String initialRoute;
   const SkillHiveApp({Key? key, required this.initialRoute}) : super(key: key);
+
+  @override
+  _SkillHiveAppState createState() => _SkillHiveAppState();
+}
+
+class _SkillHiveAppState extends State<SkillHiveApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    // Update user status depending on lifecycle state
+    if (state == AppLifecycleState.resumed) {
+      setUserStatus('active');
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      setUserStatus('inactive');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +142,7 @@ class SkillHiveApp extends StatelessWidget {
           showUnselectedLabels: false,
         ),
       ),
-      initialRoute: initialRoute,
+      initialRoute: widget.initialRoute,
       debugShowCheckedModeBanner: false,
       routes: {
         '/login': (context) => LoginScreen(),
@@ -197,6 +301,8 @@ class _LoginScreenState extends State<LoginScreen> {
         await prefs.setString('user_id', userId.toString());
         debugPrint('JWT token saved: $token');
         debugPrint('User ID saved: $userId');
+        // Mark user as active now that they're logged in
+        await setUserStatus('active');
       }
       Navigator.pushReplacement(
         context,

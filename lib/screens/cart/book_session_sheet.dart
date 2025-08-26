@@ -16,7 +16,10 @@ Future<void> showBookSessionSheet(
   Future<void> Function(Map<String, dynamic> booking)? onConfirm,
 
   /// Label for the confirm button. Defaults to 'Book'.
-  String confirmLabel = 'Book',
+  String confirmLabel = 'Catch',
+
+  /// When false, the voucher selection dropdown will be hidden and user vouchers won't be loaded
+  bool allowVoucher = true,
 }) {
   final List<AvailableTime>? timeSlots = times;
 
@@ -32,6 +35,7 @@ Future<void> showBookSessionSheet(
         timeSlots: timeSlots,
         onConfirm: onConfirm,
         confirmLabel: confirmLabel,
+        allowVoucher: allowVoucher,
       );
     },
   );
@@ -42,6 +46,7 @@ class _BookSessionSheetContent extends StatefulWidget {
   final List<AvailableTime>? timeSlots;
   final Future<void> Function(Map<String, dynamic> booking)? onConfirm;
   final String confirmLabel;
+  final bool allowVoucher;
 
   const _BookSessionSheetContent({
     Key? key,
@@ -49,6 +54,7 @@ class _BookSessionSheetContent extends StatefulWidget {
     this.timeSlots,
     this.onConfirm,
     this.confirmLabel = 'Book',
+    this.allowVoucher = true,
   }) : super(key: key);
 
   @override
@@ -74,8 +80,10 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
     } else {
       _loadAvailableTimes();
     }
-    // load user vouchers from inventory
-    _loadUserVouchers();
+    // load user vouchers from inventory only when vouchers are allowed
+    if (widget.allowVoucher) {
+      _loadUserVouchers();
+    }
   }
 
   Future<void> _loadUserVouchers() async {
@@ -267,8 +275,8 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
           SizedBox(height: 18),
           Divider(thickness: 1),
           SizedBox(height: 8),
-          // Voucher selection button
-          if (studentVouchers.isNotEmpty)
+          // Voucher selection button (only when allowed)
+          if (widget.allowVoucher && studentVouchers.isNotEmpty)
             Row(
               children: [
                 Expanded(
@@ -312,7 +320,8 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                   ),
               ],
             ),
-          if (studentVouchers.isNotEmpty) SizedBox(height: 12),
+          if (widget.allowVoucher && studentVouchers.isNotEmpty)
+            SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(

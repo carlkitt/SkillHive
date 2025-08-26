@@ -3,6 +3,8 @@ import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/widgets/app_bottom_nav.dart';
 import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({Key? key}) : super(key: key);
@@ -17,7 +19,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   String sortBy = 'overall'; // 'sessions', 'rating', 'overall'
 
   final List<String> roles = ['Tutor', 'Student'];
-  final List<String> colleges = ['ALL', 'CCS', 'CE', 'CIE', 'CEA'];
+  // include 'Unknown' to match backend fallback for empty colleges
+  final List<String> colleges = ['ALL', 'CCS', 'CE', 'CIE', 'CEA', 'Unknown'];
 
   // Mock data for leaderboard
   final List<Map<String, dynamic>> leaderboardData = List.generate(10, (i) {
@@ -34,14 +37,71 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     };
   });
 
+  // fetched items from backend
+  List<Map<String, dynamic>> _items = [];
+  bool _loading = false;
+  // Use API_BASE_URL from .env: http://192.168.31.224:3000
+  // backend routes are mounted under /api
+  final String _leaderboardEndpoint =
+      'http://192.168.31.224:3000/api/leaderboard';
+
+  @override
+  void initState() {
+    super.initState();
+    fetchLeaderboard();
+  }
+
+  Future<void> fetchLeaderboard() async {
+    setState(() {
+      _loading = true;
+    });
+    try {
+      final role = selectedRole.toLowerCase();
+      final college = selectedCollege;
+      final sort = sortBy;
+      final uri = Uri.parse(
+        '$_leaderboardEndpoint?role=$role&college=$college&sort=$sort',
+      );
+      debugPrint('Fetching leaderboard: $uri');
+      final res = await http.get(uri);
+      if (res.statusCode == 200) {
+        final parsed = json.decode(res.body);
+        if (parsed is List) {
+          _items =
+              parsed
+                  .map<Map<String, dynamic>>(
+                    (e) => Map<String, dynamic>.from(e),
+                  )
+                  .toList();
+        } else {
+          debugPrint('Unexpected leaderboard response shape: ${res.body}');
+          _items = [];
+        }
+      } else {
+        debugPrint('Leaderboard request failed: ${res.statusCode} ${res.body}');
+        _items = [];
+      }
+    } catch (e) {
+      debugPrint('Failed to fetch leaderboard: $e');
+      _items = [];
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // use fetched items if available else fallback to mock data
+    final source = _items.isNotEmpty ? _items : leaderboardData;
+
     // Filter and sort data
+    // normalize college value and filter
     List<Map<String, dynamic>> filtered =
-        leaderboardData
+        source
             .where(
               (e) =>
-                  (selectedCollege == 'ALL' || e['college'] == selectedCollege),
+                  selectedCollege == 'ALL' ||
+                  (e['college'] ?? 'Unknown').toString() == selectedCollege,
             )
             .toList();
 
@@ -224,6 +284,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                       sortBy = 'sessions';
                                     }
                                   });
+                                  fetchLeaderboard();
                                 },
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -280,6 +341,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                   setState(() {
                                     selectedCollege = val!;
                                   });
+                                  fetchLeaderboard();
                                 },
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -343,18 +405,89 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                CircleAvatar(
-                                  radius: 24,
-                                  backgroundColor: const Color.fromARGB(
-                                    255,
-                                    255,
-                                    255,
-                                    255,
-                                  ),
-                                  child: Icon(
-                                    Icons.person,
-                                    color: Colors.black,
-                                    size: 32,
+                                // CircleAvatar(
+                                //   radius: 24,
+                                //   backgroundColor: const Color.fromARGB(
+                                //     255,
+                                //     255,
+                                //     255,
+                                //     255,
+                                //   ),
+                                //   child: Icon(
+                                //     Icons.person,
+                                //     color: Colors.black,
+                                //     size: 32,
+                                //   ),
+                                // ),
+                                // avatar / profile image
+                                ClipOval(
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: Builder(
+                                      builder: (ctx) {
+                                        final profile =
+                                            user['profile_pic_url'] ??
+                                            user['profilePic'] ??
+                                            user['profilePicUrl'] ??
+                                            '';
+                                        final src = profile?.toString() ?? '';
+                                        if (src.isEmpty) {
+                                          return const Icon(
+                                            Icons.person,
+                                            color: Colors.black,
+                                            size: 32,
+                                          );
+                                        }
+                                        // Normalize backslashes
+                                        final norm = src.replaceAll('\\', '/');
+                                        if (norm.startsWith('assets/')) {
+                                          return Image.asset(
+                                            norm,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (c, e, s) => const Icon(
+                                                  Icons.person,
+                                                  color: Colors.black,
+                                                  size: 32,
+                                                ),
+                                          );
+                                        }
+                                        // If looks like a URL use network
+                                        if (norm.startsWith('http')) {
+                                          return Image.network(
+                                            norm,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (c, e, s) => const Icon(
+                                                  Icons.person,
+                                                  color: Colors.black,
+                                                  size: 32,
+                                                ),
+                                          );
+                                        }
+                                        // fallback: attempt asset path
+                                        return Image.asset(
+                                          'assets/' +
+                                              norm.replaceFirst(
+                                                RegExp(r'^/+'),
+                                                '',
+                                              ),
+                                          width: 48,
+                                          height: 48,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (c, e, s) => const Icon(
+                                                Icons.person,
+                                                color: Colors.black,
+                                                size: 32,
+                                              ),
+                                        );
+                                      },
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -408,6 +541,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                       Text(
                                         user['course'],
                                         style: const TextStyle(fontSize: 12),
+                                      ),
+                                      // show college (backend may return 'Unknown')
+                                      Text(
+                                        (user['college'] ?? 'Unknown')
+                                            .toString(),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -480,6 +622,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         onPressed: () {
                           setState(() {
                             sortBy = 'sessions';
+                            fetchLeaderboard();
                           });
                         },
                       ),
@@ -495,6 +638,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           onPressed: () {
                             setState(() {
                               sortBy = 'rating';
+                              fetchLeaderboard();
                             });
                           },
                         ),
@@ -507,6 +651,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         onPressed: () {
                           setState(() {
                             sortBy = 'overall';
+                            fetchLeaderboard();
                           });
                         },
                       ),
@@ -520,6 +665,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               dailyMissions: mockDailyMissions,
               weeklyMissions: mockWeeklyMissions,
             ),
+            // show loading overlay when fetching
+            if (_loading)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(0.25),
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+              ),
           ],
         ),
       ),

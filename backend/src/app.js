@@ -40,6 +40,7 @@ const availableTimeRoutes = require('./routes/availableTimeRoutes');
 const bookingsRoutes = require('./routes/bookings');
 const feedbackRoutes = require('./routes/feedback');
 const featuredTutorsRoutes = require('./routes/featured_tutors');
+const leaderboardRoutes = require('./routes/leaderboard');
 
 // =======================
 // App Setup
@@ -55,6 +56,7 @@ app.use('/api/registrations', registrationsRoutes);
 app.use('/api/paymongo', paymongoRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/tutors', tutorsRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
 // =======================
 app.use('/api', authRoutes);
 app.use('/api', protectedRoutes);
@@ -108,8 +110,8 @@ async function ensureConversationTables() {
 }
 
 ensureConversationTables().then(() => {
-    server.listen(3000, () => console.log('Backend running on http://192.168.31.188:3000'));
+    server.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
 }).catch(err => {
     console.error('Startup error ensuring tables:', err && err.message ? err.message : err);
-    server.listen(3000, () => console.log('Backend running on http://192.168.31.188:3000'));
+    server.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
 });

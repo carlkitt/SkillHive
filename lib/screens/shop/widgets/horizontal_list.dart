@@ -13,13 +13,22 @@ class HorizontalList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Keep the list slightly taller to accommodate card shadows and badges
+    const listHeight = 180.0;
     return SizedBox(
-      height: 170, // Increased height for better card display
+      height: listHeight,
       child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        physics: const BouncingScrollPhysics(),
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
         itemBuilder: (context, index) {
-          return itemBuilder(context, items[index]);
+          // Ensure each item is vertically centered and has consistent spacing
+          final child = itemBuilder(context, items[index]);
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 0),
+            child: Align(alignment: Alignment.centerLeft, child: child),
+          );
         },
       ),
     );

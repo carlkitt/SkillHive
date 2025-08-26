@@ -376,8 +376,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                   <input type="hidden" name="pending_id" value="<?= (int)$p['id'] ?>">
                   <input type="hidden" name="enrolled_id" value="<?= (int)$best['id'] ?>">
                   <input type="hidden" name="score" value="<?= (int)$score ?>">
-                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
-                  <button class="btn">Link</button>
+                  <!-- Link action left without visible button; admin can use create or link via candidate controls if needed -->
                 </form>
               <?php endif; ?>
 
@@ -388,12 +387,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <button class="btn">Create Enrolled</button>
               </form>
 
-              <form method="post" style="display:inline">
-                <input type="hidden" name="action" value="approve_and_create_user">
-                <input type="hidden" name="pending_id" value="<?= (int)$p['id'] ?>">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
-                <button class="btn confirm">Approve →</button>
-              </form>
+              <!-- Removed manual Approve button: flutter registrations no longer require admin manual confirmation -->
             </td>
           </tr>
         <?php endforeach; ?>

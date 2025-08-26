@@ -32,27 +32,144 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Ensure selected list always matches the session count (driven by provider)
     final provider = Provider.of<CartProvider>(context);
     final items = provider.items.isNotEmpty ? provider.items : cartSessions;
     if (selected.length != items.length) {
       selected = List.filled(items.length, false);
     }
+
+    // Bottom bar sizing
+    final double bottomBarHeight = 96.0;
+    final double sysInset = MediaQuery.of(context).padding.bottom;
+    // Larger safety buffer to avoid clipping on devices with gesture nav / large system insets
+    final double extraBuffer = 96.0;
+    final double listBottomPadding = bottomBarHeight + sysInset + extraBuffer;
+
+    Widget? bottomBar;
+    if (items.isNotEmpty) {
+      // build children list based on mode to avoid collection-if/spread complexities
+      List<Widget> barChildren;
+      if (isEditMode) {
+        barChildren = [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.grey.shade200,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
+            onPressed: () {
+              setState(() {
+                final allSelected = selected.every((v) => v);
+                selected = List.filled(selected.length, !allSelected);
+              });
+            },
+            child: const Text('Select All'),
+          ),
+          const Spacer(),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade400,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
+            onPressed:
+                selected.any((v) => v)
+                    ? () async {
+                      final toRemove = <int>[];
+                      for (int i = 0; i < selected.length; i++) {
+                        if (selected[i]) toRemove.add(i);
+                      }
+                      toRemove.sort((a, b) => b.compareTo(a));
+                      if (provider.items.isNotEmpty) {
+                        for (final i in toRemove) {
+                          await provider.removeAt(i);
+                        }
+                      } else {
+                        setState(() {
+                          for (final i in toRemove) cartSessions.removeAt(i);
+                        });
+                        await _saveFallbackCart();
+                      }
+                      setState(() {
+                        final len =
+                            provider.items.isNotEmpty
+                                ? provider.items.length
+                                : cartSessions.length;
+                        selected = List.filled(len, false);
+                        if (len == 0) isEditMode = false;
+                      });
+                    }
+                    : null,
+            child: const Text('Delete'),
+          ),
+        ];
+      } else {
+        barChildren = [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade400,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            ),
+            onPressed: () => _confirmClear(context, provider),
+            child: const Text('Clear Cart'),
+          ),
+          const Spacer(),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.amber,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
+            onPressed: () => _checkout(context, provider),
+            child: const Text('Checkout'),
+          ),
+        ];
+      }
+
+      bottomBar = SizedBox(
+        height: bottomBarHeight + sysInset,
+        child: SafeArea(
+          top: false,
+          child: Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            height: bottomBarHeight,
+            child: Row(children: barChildren),
+          ),
+        ),
+      );
+    } else {
+      bottomBar = null;
+    }
+
     return Scaffold(
-      backgroundColor: Color(0xFFF6F6F6),
+      backgroundColor: const Color(0xFFF6F6F6),
       appBar: PreferredSize(
-        preferredSize: Size.fromHeight(60),
+        preferredSize: const Size.fromHeight(60),
         child: SafeArea(
           child: Container(
-            color: Color(0xFFFFC107),
+            color: const Color(0xFFFFC107),
             child: Row(
               children: [
                 IconButton(
-                  icon: Icon(Icons.arrow_back, color: Colors.black),
+                  icon: const Icon(Icons.arrow_back, color: Colors.black),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
-                SizedBox(width: 4),
-                Text(
+                const SizedBox(width: 4),
+                const Text(
                   'HiveCart',
                   style: TextStyle(
                     fontSize: 26,
@@ -60,38 +177,29 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                     color: Colors.black,
                   ),
                 ),
-                SizedBox(width: 4),
+                const SizedBox(width: 4),
                 Text(
                   '(${items.length})',
-                  style: TextStyle(fontSize: 20, color: Colors.black),
+                  style: const TextStyle(fontSize: 20, color: Colors.black),
                 ),
-                Spacer(),
+                const Spacer(),
                 GestureDetector(
                   onTap: () {
                     setState(() {
                       isEditMode = !isEditMode;
-                      if (!isEditMode) {
-                        selected = List.filled(cartSessions.length, false);
-                      }
+                      if (!isEditMode)
+                        selected = List.filled(items.length, false);
                     });
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8.0),
                     child: Text(
                       'Edit',
                       style: TextStyle(
-                        fontSize: 18,
-                        color: Colors.black,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.message, color: Colors.black),
-                  onPressed: () {
-                    // Handle message icon tap
-                  },
                 ),
               ],
             ),
@@ -102,168 +210,54 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
         children: [
           Divider(height: 1, thickness: 1, color: Colors.grey[300]),
           Expanded(
-            child: ListView.separated(
-              padding: EdgeInsets.all(8),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final session = items[index];
-                return CartSessionCard(
-                  session: session,
-                  isEditMode: isEditMode,
-                  selected: selected[index],
-                  onSelected: (val) {
-                    setState(() {
-                      selected[index] = val;
-                    });
-                  },
-                  onDelete: () async {
-                    if (provider.items.isNotEmpty) {
-                      await provider.removeAt(index);
+            child: Padding(
+              // outer guard padding
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ListView.separated(
+                padding: EdgeInsets.fromLTRB(8, 8, 8, listBottomPadding),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final session = items[index];
+                  return CartSessionCard(
+                    session: session,
+                    isEditMode: isEditMode,
+                    selected: selected[index],
+                    onSelected: (val) {
                       setState(() {
-                        selected.removeAt(index);
+                        selected[index] = val;
                       });
-                    } else {
-                      setState(() {
-                        cartSessions.removeAt(index);
-                        selected.removeAt(index);
-                      });
-                      await _saveFallbackCart();
-                    }
-                  },
-                  onBook: () {
-                    // ensure session map includes session_id for filtering
-                    final wrapped = Map<String, dynamic>.from(session);
-                    wrapped['session_id'] =
-                        wrapped['session_id'] ??
-                        wrapped['id'] ??
-                        wrapped['sessionId'];
-                    showBookSessionSheet(context, wrapped);
-                  },
-                );
-              },
+                    },
+                    onDelete: () async {
+                      if (provider.items.isNotEmpty) {
+                        await provider.removeAt(index);
+                        setState(() {
+                          selected.removeAt(index);
+                        });
+                      } else {
+                        setState(() {
+                          cartSessions.removeAt(index);
+                          selected.removeAt(index);
+                        });
+                        await _saveFallbackCart();
+                      }
+                    },
+                    onBook: () {
+                      final wrapped = Map<String, dynamic>.from(session);
+                      wrapped['session_id'] =
+                          wrapped['session_id'] ??
+                          wrapped['id'] ??
+                          wrapped['sessionId'];
+                      showBookSessionSheet(context, wrapped);
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
       ),
-      bottomNavigationBar:
-          isEditMode && cartSessions.isNotEmpty
-              ? Container(
-                color: Colors.white,
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Row(
-                  children: [
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.grey[200],
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 10,
-                        ),
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          bool allSelected = selected.every((v) => v);
-                          selected = List.filled(selected.length, !allSelected);
-                        });
-                      },
-                      child: Text('Select All'),
-                    ),
-                    Spacer(),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red[400],
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 10,
-                        ),
-                      ),
-                      onPressed:
-                          selected.any((v) => v)
-                              ? () async {
-                                // collect indices to remove
-                                final toRemove = <int>[];
-                                for (int i = 0; i < selected.length; i++) {
-                                  if (selected[i]) toRemove.add(i);
-                                }
-                                // remove from highest to lowest to keep indices valid
-                                toRemove.sort((a, b) => b.compareTo(a));
-                                if (provider.items.isNotEmpty) {
-                                  for (final i in toRemove) {
-                                    await provider.removeAt(i);
-                                  }
-                                } else {
-                                  setState(() {
-                                    for (final i in toRemove) {
-                                      cartSessions.removeAt(i);
-                                    }
-                                  });
-                                  await _saveFallbackCart();
-                                }
-                                setState(() {
-                                  final len =
-                                      provider.items.isNotEmpty
-                                          ? provider.items.length
-                                          : cartSessions.length;
-                                  selected = List.filled(len, false);
-                                  if (len == 0) isEditMode = false;
-                                });
-                              }
-                              : null,
-                      child: Text('Delete'),
-                    ),
-                  ],
-                ),
-              )
-              : (items.isNotEmpty
-                  ? Container(
-                    color: Colors.white,
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    child: Row(
-                      children: [
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red[400],
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: () => _confirmClear(context, provider),
-                          child: Text('Clear Cart'),
-                        ),
-                        Spacer(),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.amber,
-                            foregroundColor: Colors.black,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: () => _checkout(context, provider),
-                          child: Text('Checkout'),
-                        ),
-                      ],
-                    ),
-                  )
-                  : null),
+      bottomNavigationBar: bottomBar,
     );
   }
 
@@ -275,20 +269,23 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text('Clear cart?'),
-            content: Text('This will remove all items from your local cart.'),
+            title: const Text('Clear cart?'),
+            content: const Text(
+              'This will remove all items from your local cart.',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('Cancel'),
+                child: const Text('Cancel'),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text('Clear'),
+                child: const Text('Clear'),
               ),
             ],
           ),
     );
+
     if (confirm == true) {
       if (provider.items.isNotEmpty) {
         await provider.clear();
@@ -303,7 +300,7 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
         setState(() {});
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Cart cleared')));
+        ).showSnackBar(const SnackBar(content: Text('Cart cleared')));
       }
     }
   }
@@ -313,23 +310,24 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text('Proceed to checkout?'),
-            content: Text('This will clear your local cart after checkout.'),
+            title: const Text('Proceed to checkout?'),
+            content: const Text(
+              'This will clear your local cart after checkout.',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('Cancel'),
+                child: const Text('Cancel'),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text('Proceed'),
+                child: const Text('Proceed'),
               ),
             ],
           ),
     );
+
     if (confirm == true) {
-      // NOTE: server booking not implemented here. We simply clear local cart to
-      // represent a completed checkout. Integrate booking API here if needed.
       if (provider.items.isNotEmpty) {
         await provider.clear();
       } else {
@@ -343,7 +341,7 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
         setState(() {});
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Checkout complete')));
+        ).showSnackBar(const SnackBar(content: Text('Checkout complete')));
       }
     }
   }
@@ -369,12 +367,73 @@ class CartSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sessionName =
+        (session['sessionName'] ??
+                session['session_name'] ??
+                session['title'] ??
+                '')
+            .toString();
+    final tutorName =
+        (session['tutorName'] ??
+                session['tutor_name'] ??
+                session['tutorName'] ??
+                '')
+            .toString();
+    final courseStr = (session['course'] ?? '').toString();
+    final specializationStr = (session['specialization'] ?? '').toString();
+    final yearStr = (session['year'] ?? '').toString();
+    final priceStr = (session['price'] ?? session['cost'] ?? '').toString();
+    final imageUrl =
+        (session['image'] ?? session['image_url'] ?? session['imageUrl'])
+            ?.toString() ??
+        '';
+    // Resolve tutor picture from multiple possible keys and normalize common path formats
+    String? rawTutorPic =
+        (session['tutorPic'] ??
+                session['tutor_pic'] ??
+                session['tutorPicture'] ??
+                session['tutor_profile_url'] ??
+                session['tutor_profile'] ??
+                session['profile_pic_url'] ??
+                session['profile_pic'])
+            ?.toString();
+    String? tutorPic;
+    if (rawTutorPic != null) {
+      rawTutorPic = rawTutorPic.trim();
+      // Normalize Windows backslashes to forward slashes (DB may contain Windows paths)
+      rawTutorPic = rawTutorPic.replaceAll('\\', '/');
+      // remove leading slash if present
+      if (rawTutorPic.startsWith('/')) rawTutorPic = rawTutorPic.substring(1);
+      // if the path already contains the assets folder, ensure it starts at 'assets/'
+      final idx = rawTutorPic.indexOf('assets/');
+      if (idx >= 0) {
+        tutorPic = rawTutorPic.substring(idx);
+      } else if (rawTutorPic.startsWith('http')) {
+        // network URL
+        tutorPic = rawTutorPic;
+      } else if (rawTutorPic.contains('profile_icons') ||
+          rawTutorPic.contains('mainpage_pictures') ||
+          rawTutorPic.contains('images/')) {
+        // common relative paths: prefix with assets/
+        tutorPic = 'assets/' + rawTutorPic.replaceFirst(RegExp(r'^/+'), '');
+      } else {
+        // default: keep as-is and attempt network first, else treat as asset by prefixing assets/
+        if (rawTutorPic.startsWith('http'))
+          tutorPic = rawTutorPic;
+        else
+          tutorPic = 'assets/' + rawTutorPic;
+      }
+
+      // Debug: show what final path we're trying to load
+      debugPrint('Resolved tutorPic: $tutorPic (raw: $rawTutorPic)');
+    }
+
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       elevation: 0,
       margin: EdgeInsets.zero,
       child: Container(
-        constraints: BoxConstraints(minHeight: 120, maxHeight: 140),
+        constraints: const BoxConstraints(minHeight: 120, maxHeight: 140),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -387,18 +446,31 @@ class CartSessionCard extends StatelessWidget {
                 ),
               ),
             Container(
-              width: 90,
-              height: 90,
-              margin: EdgeInsets.all(10),
+              width: 80,
+              height: 80,
+              margin: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                image: DecorationImage(
-                  image: NetworkImage(session['image']),
-                  fit: BoxFit.cover,
-                ),
+                borderRadius: BorderRadius.circular(8),
+                color: Colors.grey.shade100,
               ),
+              child:
+                  imageUrl.isEmpty
+                      ? Icon(Icons.image, color: Colors.grey[400], size: 40)
+                      : ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder:
+                              (c, e, s) => Icon(
+                                Icons.image,
+                                color: Colors.grey[400],
+                                size: 40,
+                              ),
+                        ),
+                      ),
             ),
-            VerticalDivider(width: 1, thickness: 1, color: Colors.grey[300]),
+            const VerticalDivider(width: 1, thickness: 1, color: Colors.grey),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -410,8 +482,8 @@ class CartSessionCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            session['sessionName'],
-                            style: TextStyle(
+                            sessionName,
+                            style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
                             ),
@@ -419,19 +491,18 @@ class CartSessionCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        // Small 'Caught' badge when a chosen_slot exists
                         if (session['chosen_slot'] != null)
                           Container(
-                            margin: EdgeInsets.only(left: 8),
-                            padding: EdgeInsets.symmetric(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.green[700],
+                              color: Colors.green.shade700,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(
+                            child: const Text(
                               'Caught',
                               style: TextStyle(
                                 color: Colors.white,
@@ -445,73 +516,87 @@ class CartSessionCard extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.amber,
-                                  width: 2,
-                                ),
-                                color: Colors.grey[200],
-                              ),
-                              child:
-                                  session['tutorPic'] == null
-                                      ? Icon(
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.amber, width: 2),
+                            color: Colors.grey.shade200,
+                          ),
+                          child: Builder(
+                            builder: (ctx) {
+                              if (tutorPic == null || tutorPic.isEmpty) {
+                                return const Icon(
+                                  Icons.person,
+                                  size: 20,
+                                  color: Colors.grey,
+                                );
+                              }
+                              final src = tutorPic!;
+                              // Asset image
+                              if (src.startsWith('assets/')) {
+                                return ClipOval(
+                                  child: Image.asset(
+                                    src,
+                                    width: 32,
+                                    height: 32,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (c, e, s) {
+                                      debugPrint(
+                                        'Image.asset failed to load: $src -> $e',
+                                      );
+                                      return const Icon(
                                         Icons.person,
                                         size: 20,
                                         color: Colors.grey,
-                                      )
-                                      : ClipOval(
-                                        child: Image.network(
-                                          session['tutorPic'],
-                                          fit: BoxFit.cover,
-                                        ),
-                                      ),
-                            ),
-                            Positioned(
-                              right: -2,
-                              top: -2,
-                              child: Container(
-                                padding: EdgeInsets.all(1),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
+                                      );
+                                    },
+                                  ),
+                                );
+                              }
+                              // Network image
+                              return ClipOval(
+                                child: Image.network(
+                                  src,
+                                  width: 32,
+                                  height: 32,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (c, e, s) {
+                                    debugPrint(
+                                      'Image.network failed to load: $src -> $e',
+                                    );
+                                    return const Icon(
+                                      Icons.person,
+                                      size: 20,
+                                      color: Colors.grey,
+                                    );
+                                  },
                                 ),
-                                child: Icon(
-                                  Icons.verified,
-                                  color: Colors.amber,
-                                  size: 12,
-                                ),
-                              ),
-                            ),
-                          ],
+                              );
+                            },
+                          ),
                         ),
-                        SizedBox(width: 6),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                session['tutorName'],
-                                style: TextStyle(
+                                tutorName,
+                                style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              // show chosen slot day/time when present
                               if (session['chosen_slot'] != null)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 4.0),
                                   child: Text(
                                     '${session['chosen_slot']['day'] ?? ''} • ${session['chosen_slot']['time'] ?? ''}',
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: Colors.black87,
                                       fontStyle: FontStyle.italic,
@@ -519,8 +604,8 @@ class CartSessionCard extends StatelessWidget {
                                   ),
                                 ),
                               Text(
-                                session['course'],
-                                style: TextStyle(
+                                courseStr,
+                                style: const TextStyle(
                                   fontSize: 10,
                                   color: Colors.black87,
                                 ),
@@ -528,8 +613,8 @@ class CartSessionCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                session['specialization'],
-                                style: TextStyle(
+                                specializationStr,
+                                style: const TextStyle(
                                   fontSize: 10,
                                   color: Colors.black54,
                                 ),
@@ -537,8 +622,8 @@ class CartSessionCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                session['year'],
-                                style: TextStyle(
+                                yearStr,
+                                style: const TextStyle(
                                   fontSize: 10,
                                   color: Colors.black54,
                                 ),
@@ -553,14 +638,14 @@ class CartSessionCard extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          '₱${session['price']}',
-                          style: TextStyle(
+                          '₱${priceStr}',
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                             color: Colors.black,
                           ),
                         ),
-                        Spacer(),
+                        const Spacer(),
                         SizedBox(
                           height: 28,
                           child: ElevatedButton(
@@ -570,14 +655,17 @@ class CartSessionCard extends StatelessWidget {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(20),
                               ),
-                              padding: EdgeInsets.symmetric(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 0,
                               ),
-                              minimumSize: Size(0, 28),
+                              minimumSize: const Size(0, 28),
                             ),
                             onPressed: onBook ?? () {},
-                            child: Text('Book', style: TextStyle(fontSize: 13)),
+                            child: const Text(
+                              'Book',
+                              style: TextStyle(fontSize: 13),
+                            ),
                           ),
                         ),
                       ],
@@ -592,5 +680,3 @@ class CartSessionCard extends StatelessWidget {
     );
   }
 }
-
-// (removed unused helper)

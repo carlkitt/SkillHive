@@ -791,6 +791,8 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                         context,
                         sessionPayload,
                         confirmLabel: 'Catch',
+                        // Do not show voucher dropdown for quick 'Catch' bookings
+                        allowVoucher: false,
                         onConfirm: (booking) async {
                           // booking contains {'session': sessionPayload, 'slot': {id, day, time, sessionId}}
                           final provider = Provider.of<CartProvider>(

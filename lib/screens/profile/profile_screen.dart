@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '/screens/shop/shop_screen.dart'; // Import ShopScreen
+import '/screens/shop/user_inventory_screen.dart'; // Import UserInventoryScreen
 import '/widgets/app_bottom_nav.dart'; // Import AppBottomNav
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
 import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add this import
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/screens/profile/edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -57,6 +59,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  // Helper to normalize image sources into { value: string, isNetwork: bool }
+  Map<String, dynamic> _normalizeImage(dynamic raw) {
+    if (raw == null) return {'value': '', 'isNetwork': false};
+    final s = raw.toString();
+    if (s.isEmpty || s == 'NULL') return {'value': '', 'isNetwork': false};
+    // numeric or short non-path values are invalid as assets
+    if (RegExp(r'^\d+\$').hasMatch(s) || s.length <= 3)
+      return {'value': '', 'isNetwork': false};
+    final assetIndex = s.indexOf('assets/');
+    if (assetIndex != -1)
+      return {'value': s.substring(assetIndex), 'isNetwork': false};
+    if (s.startsWith('http://') || s.startsWith('https://'))
+      return {'value': s, 'isNetwork': true};
+    if (s.startsWith('/')) {
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final trimmed =
+          base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+      if (trimmed.isEmpty)
+        return {
+          'value': s.replaceFirst(RegExp(r'^/+'), ''),
+          'isNetwork': false,
+        };
+      return {'value': '$trimmed$s', 'isNetwork': true};
+    }
+    if (s.contains('uploads') ||
+        s.endsWith('.png') ||
+        s.endsWith('.jpg') ||
+        s.endsWith('.jpeg')) {
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final sep = base.endsWith('/') ? '' : '/';
+      if (base.isEmpty) return {'value': s, 'isNetwork': false};
+      return {'value': '$base$sep$s', 'isNetwork': true};
+    }
+    return {'value': '', 'isNetwork': false};
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -92,6 +130,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Text('Edit Profile'),
                     ),
                     const PopupMenuItem<String>(
+                      value: 'inventory',
+                      child: Text('Inventory'),
+                    ),
+                    const PopupMenuItem<String>(
                       value: 'settings',
                       child: Text('Settings'),
                     ),
@@ -103,7 +145,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
                 // Handle menu selection
                 if (selected == 'edit_profile') {
-                  // Navigate to edit profile screen or show dialog
+                  // open editor and refresh stats when it returns true
+                  final updated = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const EditProfileScreen(),
+                    ),
+                  );
+                  if (updated == true) {
+                    setState(() {
+                      _userStatsFuture = getUserIdFromPrefs().then((userId) {
+                        if (userId == null)
+                          throw Exception('User not logged in');
+                        return fetchUserStats(userId);
+                      });
+                    });
+                  }
+                } else if (selected == 'inventory') {
+                  // Navigate to user's inventory
+                  await Navigator.pushNamed(context, '/user_inventory');
                 } else if (selected == 'settings') {
                   // Navigate to settings screen or show dialog
                 } else if (selected == 'logout') {
@@ -164,19 +224,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             CircleAvatar(
                               radius: 40, // Profile picture size
-                              backgroundImage:
-                                  (stats['profile_pic_url'] != null &&
-                                          stats['profile_pic_url'] != '' &&
-                                          stats['profile_pic_url'] != 'NULL')
-                                      ? (stats['profile_pic_url'].startsWith(
-                                            'http',
-                                          )
-                                          ? NetworkImage(
-                                            stats['profile_pic_url'],
-                                          )
-                                          : AssetImage(stats['profile_pic_url'])
-                                              as ImageProvider)
-                                      : AssetImage(learnerProfilePicture),
+                              backgroundColor: Colors.transparent,
+                              child: Builder(
+                                builder: (ctx) {
+                                  final norm = _normalizeImage(
+                                    stats['profile_pic_url'],
+                                  );
+                                  final val = norm['value']?.toString() ?? '';
+                                  final isNet = norm['isNetwork'] == true;
+                                  if (isNet && val.isNotEmpty) {
+                                    return ClipOval(
+                                      child: Image.network(
+                                        val,
+                                        width: 80,
+                                        height: 80,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (c, e, s) => Image.asset(
+                                              learnerProfilePicture,
+                                              width: 80,
+                                              height: 80,
+                                              fit: BoxFit.cover,
+                                            ),
+                                      ),
+                                    );
+                                  }
+                                  if (val.isNotEmpty) {
+                                    try {
+                                      return ClipOval(
+                                        child: Image.asset(
+                                          val,
+                                          width: 80,
+                                          height: 80,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (c, e, s) => Image.asset(
+                                                learnerProfilePicture,
+                                                width: 80,
+                                                height: 80,
+                                                fit: BoxFit.cover,
+                                              ),
+                                        ),
+                                      );
+                                    } catch (_) {
+                                      return ClipOval(
+                                        child: Image.asset(
+                                          learnerProfilePicture,
+                                          width: 80,
+                                          height: 80,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      );
+                                    }
+                                  }
+                                  return ClipOval(
+                                    child: Image.asset(
+                                      learnerProfilePicture,
+                                      width: 80,
+                                      height: 80,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                             Positioned(
                               top: 5,
@@ -287,27 +397,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.amber[700],
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 12,
-                        ),
-                        textStyle: TextStyle(fontSize: 16),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pushNamed(context, '/user_inventory');
-                      },
-                      icon: Icon(Icons.inventory, color: Colors.white),
-                      label: Text(
-                        'My Inventory',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue[700],
                         padding: EdgeInsets.symmetric(
                           horizontal: 32,
                           vertical: 12,
