@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class UserProfileSection extends StatelessWidget {
   const UserProfileSection({Key? key}) : super(key: key);
@@ -32,20 +33,7 @@ class UserProfileSection extends StatelessWidget {
       builder: (context, snapshot) {
         final userPoints = snapshot.data?['points'] ?? 0;
         final profilePicUrl = snapshot.data?['profile_pic_url'];
-        ImageProvider profileImage;
-        if (profilePicUrl != null &&
-            profilePicUrl != '' &&
-            profilePicUrl != 'NULL') {
-          if (profilePicUrl.startsWith('http')) {
-            profileImage = NetworkImage(profilePicUrl);
-          } else {
-            profileImage = AssetImage(profilePicUrl);
-          }
-        } else {
-          profileImage = AssetImage(
-            'assets/images/mainpage_pictures/profile_pic.png',
-          );
-        }
+
         return Column(
           children: [
             Container(
@@ -63,20 +51,50 @@ class UserProfileSection extends StatelessWidget {
                   Stack(
                     alignment: Alignment.center,
                     children: [
-                      Image.asset(
-                        'assets/images/profile_icons/profile_boarder.png',
+                      SizedBox(
                         width: 60,
                         height: 60,
-                        fit: BoxFit.cover,
+                        child: RemoteAsset(
+                          'assets/images/profile_icons/profile_boarder.png',
+                          backendBase:
+                              dotenv.env['API_BASE_URL'] ??
+                              'http://localhost:3000',
+                          width: 60,
+                          height: 60,
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                      CircleAvatar(radius: 25, backgroundImage: profileImage),
+                      CircleAvatar(
+                        radius: 25,
+                        backgroundColor: Colors.yellow,
+                        child: ClipOval(
+                          child: RemoteAsset(
+                            profilePicUrl ??
+                                'assets/images/mainpage_pictures/profile_pic.png',
+                            backendBase:
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000',
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
                       Positioned(
                         top: 4,
                         right: 4,
-                        child: Image.asset(
-                          'assets/images/profile_icons/badge.png',
+                        child: SizedBox(
                           width: 16,
                           height: 16,
+                          child: RemoteAsset(
+                            'assets/images/profile_icons/badge.png',
+                            backendBase:
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000',
+                            width: 16,
+                            height: 16,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     ],
@@ -100,10 +118,18 @@ class UserProfileSection extends StatelessWidget {
                   const Spacer(),
                   Column(
                     children: [
-                      Image.asset(
-                        'assets/images/skillhive_logo.png',
+                      SizedBox(
                         width: 50,
                         height: 50,
+                        child: RemoteAsset(
+                          'assets/images/skillhive_logo.png',
+                          backendBase:
+                              dotenv.env['API_BASE_URL'] ??
+                              'http://localhost:3000',
+                          width: 50,
+                          height: 50,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ],
                   ),

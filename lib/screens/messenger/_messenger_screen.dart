@@ -3,6 +3,7 @@ import 'package:skillhive/data/mock_messenger_chats.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -561,37 +562,50 @@ class _MessengerScreenState extends State<MessengerScreen> {
                             ),
                             child: Row(
                               children: [
-                                // Avatar + badge
-                                Stack(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 28,
-                                      backgroundImage:
-                                          profilePic.isNotEmpty
-                                              ? (profilePic.startsWith('http')
-                                                  ? NetworkImage(profilePic)
-                                                      as ImageProvider
-                                                  : AssetImage(profilePic)
-                                                      as ImageProvider)
-                                              : null,
-                                      backgroundColor: Colors.grey[200],
-                                    ),
-                                    if ((chat['status'] ?? null) != null)
-                                      Positioned(
-                                        bottom: 2,
-                                        right: 2,
-                                        child: CircleAvatar(
-                                          radius: 8,
-                                          backgroundColor: Colors.white,
-                                          child: CircleAvatar(
-                                            radius: 6,
-                                            backgroundColor: _statusColor(
-                                              chat['status'],
-                                            ),
+                                // Avatar + badge (network-first for backend-served assets)
+                                Builder(
+                                  builder: (_) {
+                                    final backendBase = _getApiBaseUrl();
+                                    return Stack(
+                                      children: [
+                                        ClipOval(
+                                          child: SizedBox(
+                                            width: 56,
+                                            height: 56,
+                                            child:
+                                                profilePic.isNotEmpty
+                                                    ? RemoteAsset(
+                                                      profilePic,
+                                                      width: 56,
+                                                      height: 56,
+                                                      backendBase: backendBase,
+                                                      fit: BoxFit.cover,
+                                                    )
+                                                    : Container(
+                                                      width: 56,
+                                                      height: 56,
+                                                      color: Colors.grey[200],
+                                                    ),
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                        if ((chat['status'] ?? null) != null)
+                                          Positioned(
+                                            bottom: 2,
+                                            right: 2,
+                                            child: CircleAvatar(
+                                              radius: 8,
+                                              backgroundColor: Colors.white,
+                                              child: CircleAvatar(
+                                                radius: 6,
+                                                backgroundColor: _statusColor(
+                                                  chat['status'],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
                                 ),
                                 const SizedBox(width: 12),
 

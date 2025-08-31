@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../data/mock_cart_sessions.dart'; // kept as initial fallback if empty
 import 'package:provider/provider.dart';
 import '../../providers/cart_provider.dart';
@@ -195,9 +196,7 @@ class _HiveCartScreenState extends State<HiveCartScreen> {
                     padding: EdgeInsets.symmetric(horizontal: 8.0),
                     child: Text(
                       'Edit',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.w500),
                     ),
                   ),
                 ),
@@ -533,23 +532,36 @@ class CartSessionCard extends StatelessWidget {
                                   color: Colors.grey,
                                 );
                               }
-                              final src = tutorPic!;
+                              final src = tutorPic;
                               // Asset image
                               if (src.startsWith('assets/')) {
+                                final base =
+                                    dotenv.env['API_BASE_URL'] ??
+                                    'http://localhost:3000';
+                                final url = '$base/$src';
                                 return ClipOval(
-                                  child: Image.asset(
-                                    src,
+                                  child: Image.network(
+                                    url,
                                     width: 32,
                                     height: 32,
                                     fit: BoxFit.cover,
                                     errorBuilder: (c, e, s) {
                                       debugPrint(
-                                        'Image.asset failed to load: $src -> $e',
+                                        'Image.network failed to load: $url -> $e',
                                       );
-                                      return const Icon(
-                                        Icons.person,
-                                        size: 20,
-                                        color: Colors.grey,
+                                      return ClipOval(
+                                        child: Image.asset(
+                                          src,
+                                          width: 32,
+                                          height: 32,
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (c2, e2, s2) => const Icon(
+                                                Icons.person,
+                                                size: 20,
+                                                color: Colors.grey,
+                                              ),
+                                        ),
                                       );
                                     },
                                   ),

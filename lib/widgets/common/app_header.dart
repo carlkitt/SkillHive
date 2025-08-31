@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/data/learner_profile.dart'; // <-- Add this import
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class AppHeader extends StatelessWidget {
   final TextEditingController? searchController;
@@ -23,27 +25,7 @@ class AppHeader extends StatelessWidget {
     this.badgeUrl,
   }) : super(key: key);
 
-  // Replace simple network check with a helper that mirrors ProfileScreen logic
-  ImageProvider _imageProvider(String? s, String fallback) {
-    final norm = _normalizePath(s);
-    if (norm.isNotEmpty && norm != 'NULL') {
-      if (norm.startsWith('http')) return NetworkImage(norm);
-      return AssetImage(norm) as ImageProvider;
-    }
-    return AssetImage(fallback) as ImageProvider;
-  }
-
-  // Clean up incoming paths: trim, remove CR/LF, convert backslashes to slashes
-  String _normalizePath(String? s) {
-    if (s == null) return '';
-    var out = s.toString().trim();
-    if (out.isEmpty) return '';
-    // Remove stray CR/LF characters often found in DB fields
-    out = out.replaceAll(RegExp(r'[\r\n]+'), '');
-    // Convert Windows backslashes to forward slashes for asset lookup
-    out = out.replaceAll('\\', '/');
-    return out;
-  }
+  // Image loading is handled by RemoteAsset; helpers removed.
 
   @override
   Widget build(BuildContext context) {
@@ -61,48 +43,44 @@ class AppHeader extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  image: DecorationImage(
-                    image: _imageProvider(borderUrl, learnerProfileBorder),
-                    fit: BoxFit.cover,
-                  ),
+                decoration: const BoxDecoration(shape: BoxShape.circle),
+                child: RemoteAsset(
+                  borderUrl ?? '',
+                  width: 54,
+                  height: 54,
+                  fit: BoxFit.cover,
+                  backendBase:
+                      dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
                 ),
-                child: CircleAvatar(
-                  radius: 24,
-                  backgroundImage: _imageProvider(
-                    profileUrl,
-                    learnerProfilePicture,
+              ),
+              Positioned(
+                left: 3,
+                top: 3,
+                child: ClipOval(
+                  child: RemoteAsset(
+                    profileUrl ?? '',
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    backendBase:
+                        dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
                   ),
-                  backgroundColor: Colors.yellow,
                 ),
               ),
               Positioned(
                 top: 0,
                 right: 0,
-                child: Builder(
-                  builder: (context) {
-                    final raw = badgeUrl;
-                    final s = _normalizePath(raw);
-                    if (s.isNotEmpty && s != 'NULL') {
-                      if (s.startsWith('http')) {
-                        return Image.network(
-                          s,
-                          width: 16,
-                          height: 16,
-                          errorBuilder:
-                              (context, error, stackTrace) => Image.asset(
-                                learnerBadge,
-                                width: 16,
-                                height: 16,
-                              ),
-                        );
-                      }
-                      // Assume asset path
-                      return Image.asset(s, width: 16, height: 16);
-                    }
-                    return Image.asset(learnerBadge, width: 16, height: 16);
-                  },
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: RemoteAsset(
+                    badgeUrl ?? learnerBadge,
+                    width: 16,
+                    height: 16,
+                    fit: BoxFit.cover,
+                    backendBase:
+                        dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                  ),
                 ),
               ),
             ],

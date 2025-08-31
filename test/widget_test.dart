@@ -9,22 +9,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:skillhive/main.dart';
+import 'test_helpers.dart';
 
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
+    await ensureDotenv();
+    installTestHttpOverrides();
     // Build our app and trigger a frame. Provide the required initialRoute.
     await tester.pumpWidget(SkillHiveApp(initialRoute: '/login'));
+    // Allow animations/async work to settle
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Login screen should show two input fields (username & password)
+    expect(find.byType(TextField), findsNWidgets(2));
   });
 }

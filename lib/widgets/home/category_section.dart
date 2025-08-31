@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/screens/tutor_profile.dart';
 import 'package:skillhive/screens/category/category_screen.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class CategorySection extends StatefulWidget {
   final VoidCallback? onCategoryTap;
@@ -367,7 +368,13 @@ class _CategorySectionState extends State<CategorySection> {
       onTap: onTap,
       child: Column(
         children: [
-          Image.asset(imagePath, width: 100, height: 100, fit: BoxFit.cover),
+          RemoteAsset(
+            imagePath,
+            width: 100,
+            height: 100,
+            fit: BoxFit.cover,
+            backendBase: dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+          ),
           Text(
             title,
             textAlign: TextAlign.center,
@@ -404,64 +411,52 @@ class _CategorySectionState extends State<CategorySection> {
                   alignment: Alignment.center,
                   children: [
                     if (borderPath.isNotEmpty)
-                      borderIsNetwork
-                          ? Image.network(
-                            borderPath,
-                            width: 92,
-                            height: 92,
-                            fit: BoxFit.cover,
-                            errorBuilder: (c, e, s) => const SizedBox.shrink(),
-                          )
-                          : Image.asset(
-                            borderPath,
-                            width: 92,
-                            height: 92,
-                            fit: BoxFit.cover,
-                          ),
+                      SizedBox(
+                        width: 92,
+                        height: 92,
+                        child: RemoteAsset(
+                          borderPath,
+                          backendBase:
+                              dotenv.env['API_BASE_URL'] ??
+                              'http://localhost:3000',
+                          width: 92,
+                          height: 92,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(40),
-                      child:
-                          isNetwork
-                              ? Image.network(
-                                imagePath,
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                                errorBuilder:
-                                    (c, e, s) => Image.asset(
-                                      'assets/images/mainpage_pictures/profile_pic.png',
-                                      width: 80,
-                                      height: 80,
-                                      fit: BoxFit.cover,
-                                    ),
-                              )
-                              : Image.asset(
-                                imagePath,
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                              ),
+                      child: SizedBox(
+                        width: 80,
+                        height: 80,
+                        child: RemoteAsset(
+                          imagePath,
+                          backendBase:
+                              dotenv.env['API_BASE_URL'] ??
+                              'http://localhost:3000',
+                          width: 80,
+                          height: 80,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
                     ),
                     if (badgePath.isNotEmpty)
                       Positioned(
                         right: 0,
                         bottom: 0,
-                        child:
-                            badgeIsNetwork
-                                ? Image.network(
-                                  badgePath,
-                                  width: 24,
-                                  height: 24,
-                                  fit: BoxFit.cover,
-                                  errorBuilder:
-                                      (c, e, s) => const SizedBox.shrink(),
-                                )
-                                : Image.asset(
-                                  badgePath,
-                                  width: 24,
-                                  height: 24,
-                                  fit: BoxFit.cover,
-                                ),
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: RemoteAsset(
+                            badgePath,
+                            backendBase:
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000',
+                            width: 24,
+                            height: 24,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                       ),
                   ],
                 ),

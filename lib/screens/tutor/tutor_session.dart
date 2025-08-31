@@ -272,10 +272,12 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
     if (s == null) return null;
     final v = s.toString();
     if (v.isEmpty || v == 'NULL') return null;
-    // If it references a bundled asset, return an AssetImage
+    // If it references a bundled asset path, serve it from the backend instead
     final assetIndex = v.indexOf('assets/');
     if (assetIndex != -1) {
-      return AssetImage(v.substring(assetIndex));
+      final base = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+      final sep = base.endsWith('/') ? '' : '/';
+      return NetworkImage('$base$sep${v.substring(assetIndex)}');
     }
     if (v.startsWith('http://') || v.startsWith('https://')) {
       return NetworkImage(v);

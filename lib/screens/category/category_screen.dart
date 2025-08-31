@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/screens/tutor/tutor_session.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class CategoryScreen extends StatefulWidget {
   final String? categoryId;
@@ -228,7 +229,16 @@ class _CategoryScreenState extends State<CategoryScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(
                 children: [
-                  Image.asset('assets/images/category.png', height: 48),
+                  SizedBox(
+                    height: 48,
+                    child: RemoteAsset(
+                      'assets/images/category.png',
+                      backendBase:
+                          dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                      height: 48,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     widget.categoryName ?? '',
@@ -330,12 +340,19 @@ class _CategoryScreenState extends State<CategoryScreen> {
             children: [
               Expanded(
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
+                  ),
+                  child: ClipRRect(
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(12),
                     ),
-                    image: DecorationImage(
-                      image: AssetImage(image),
+                    child: RemoteAsset(
+                      image,
+                      backendBase:
+                          dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
                       fit: BoxFit.cover,
                     ),
                   ),

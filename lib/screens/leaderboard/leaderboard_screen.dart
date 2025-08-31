@@ -1,5 +1,7 @@
+import '../../widgets/remote_asset.dart';
 import 'package:flutter/material.dart';
 import 'package:skillhive/data/learner_profile.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/widgets/app_bottom_nav.dart';
 import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
@@ -43,7 +45,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   // Use API_BASE_URL from .env: http://192.168.31.224:3000
   // backend routes are mounted under /api
   final String _leaderboardEndpoint =
-      'http://192.168.31.224:3000/api/leaderboard';
+      '${dotenv.env['API_BASE_URL']}/api/leaderboard';
 
   @override
   void initState() {
@@ -226,9 +228,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Image.asset(
+                          RemoteAsset(
                             'assets/images/skillhive_logo.png',
                             height: 48,
+                            backendBase:
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000',
                           ),
                         ],
                       ),
@@ -368,18 +373,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     itemCount: filtered.length,
                     itemBuilder: (context, i) {
                       final user = filtered[i];
-                      IconData? beeIcon;
-                      Color? beeColor;
-                      if (i == 0) {
-                        beeIcon = Icons.emoji_events;
-                        beeColor = Colors.amber[700];
-                      } else if (i == 1) {
-                        beeIcon = Icons.emoji_events;
-                        beeColor = Colors.grey;
-                      } else if (i == 2) {
-                        beeIcon = Icons.emoji_events;
-                        beeColor = Colors.brown;
-                      }
                       return Container(
                         margin: const EdgeInsets.symmetric(vertical: 2),
                         child: Card(
@@ -440,51 +433,32 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                         }
                                         // Normalize backslashes
                                         final norm = src.replaceAll('\\', '/');
-                                        if (norm.startsWith('assets/')) {
-                                          return Image.asset(
-                                            norm,
+                                        if (norm.startsWith('assets/') ||
+                                            norm.startsWith('http') ||
+                                            norm.isNotEmpty) {
+                                          // Let RemoteAsset decide whether to hit backend or network
+                                          return RemoteAsset(
+                                            norm.startsWith('assets/')
+                                                ? norm
+                                                : (norm.startsWith('http')
+                                                    ? norm
+                                                    : 'assets/' +
+                                                        norm.replaceFirst(
+                                                          RegExp(r'^/+'),
+                                                          '',
+                                                        )),
                                             width: 48,
                                             height: 48,
                                             fit: BoxFit.cover,
-                                            errorBuilder:
-                                                (c, e, s) => const Icon(
-                                                  Icons.person,
-                                                  color: Colors.black,
-                                                  size: 32,
-                                                ),
+                                            backendBase:
+                                                dotenv.env['API_BASE_URL'] ??
+                                                'http://localhost:3000',
                                           );
                                         }
-                                        // If looks like a URL use network
-                                        if (norm.startsWith('http')) {
-                                          return Image.network(
-                                            norm,
-                                            width: 48,
-                                            height: 48,
-                                            fit: BoxFit.cover,
-                                            errorBuilder:
-                                                (c, e, s) => const Icon(
-                                                  Icons.person,
-                                                  color: Colors.black,
-                                                  size: 32,
-                                                ),
-                                          );
-                                        }
-                                        // fallback: attempt asset path
-                                        return Image.asset(
-                                          'assets/' +
-                                              norm.replaceFirst(
-                                                RegExp(r'^/+'),
-                                                '',
-                                              ),
-                                          width: 48,
-                                          height: 48,
-                                          fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (c, e, s) => const Icon(
-                                                Icons.person,
-                                                color: Colors.black,
-                                                size: 32,
-                                              ),
+                                        return const Icon(
+                                          Icons.person,
+                                          color: Colors.black,
+                                          size: 32,
                                         );
                                       },
                                     ),

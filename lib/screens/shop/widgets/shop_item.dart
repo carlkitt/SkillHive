@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class ShopItem extends StatelessWidget {
   final String title;
@@ -49,7 +51,13 @@ class ShopItem extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Image.asset(imagePath, width: 50, height: 50),
+                  RemoteAsset(
+                    imagePath,
+                    width: 50,
+                    height: 50,
+                    backendBase:
+                        dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     title,

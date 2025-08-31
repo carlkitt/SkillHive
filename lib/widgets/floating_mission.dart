@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FloatingMission extends StatefulWidget {
@@ -538,11 +540,11 @@ class _FloatingMissionState extends State<FloatingMission>
         child: Padding(
           padding: const EdgeInsets.all(8.0),
           child: ClipOval(
-            child: Image.asset(
+            child: RemoteAsset(
               'assets/images/logo.png',
               fit: BoxFit.cover,
-              errorBuilder:
-                  (c, e, s) => Icon(icon, color: Colors.white, size: 32),
+              backendBase:
+                  dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
             ),
           ),
         ),

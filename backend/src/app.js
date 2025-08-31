@@ -49,6 +49,27 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Serve static assets (images, uploads) from backend for frontend consumption
+// Frontend may call e.g. http://<backend>/assets/images/skillhive_logo.png
+const path = require('path');
+app.use('/assets', express.static(path.join(__dirname, 'assets')));
+
+// Ensure logs directory exists and add a simple request logger that writes
+// each incoming request to a file so we can inspect requests that triggered
+// server errors even if console output was missed.
+const fs = require('fs');
+const logsDir = path.join(__dirname, 'logs');
+if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
+app.use((req, res, next) => {
+    try {
+        const entry = `${new Date().toISOString()} ${req.method} ${req.originalUrl} FROM ${req.ip}\n`;
+        fs.appendFileSync(path.join(logsDir, 'requests.log'), entry);
+    } catch (e) {
+        console.error('Failed to write request log', e && e.message ? e.message : e);
+    }
+    next();
+});
+
 // =======================
 // Routes
 app.use('/api/sessions', sessionsRoutes);
@@ -109,9 +130,11 @@ async function ensureConversationTables() {
         }
 }
 
+const PORT = process.env.PORT || 3000;
 ensureConversationTables().then(() => {
-    server.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
+    // Bind to 0.0.0.0 so server is reachable via localhost and LAN IPs
+    server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
 }).catch(err => {
     console.error('Startup error ensuring tables:', err && err.message ? err.message : err);
-    server.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
+    server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
 });

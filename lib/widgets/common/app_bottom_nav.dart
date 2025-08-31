@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-//import '/screens/home/main_screen.dart'; // Import MainScreen
-//import '/screens/profile/profile_screen.dart'; // Import ProfileScreen
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -20,10 +20,12 @@ class AppBottomNav extends StatelessWidget {
       child: BottomNavigationBar(
         items: [
           BottomNavigationBarItem(
-            icon: Image.asset(
+            icon: RemoteAsset(
               'assets/images/skillhive_logo.png',
               width: 28,
               height: 28,
+              backendBase:
+                  dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
             ),
             label: 'Home',
           ),

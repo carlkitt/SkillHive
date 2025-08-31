@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/screens/tutor/tutor_session.dart';
 // tutor_session import removed because skills/cards were disabled
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class TutorProfileScreen extends StatefulWidget {
   final int tutorId;
@@ -28,8 +29,15 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
     final s = raw.toString();
     if (s.isEmpty || s == 'NULL') return {'value': '', 'isNetwork': false};
     final assetIndex = s.indexOf('assets/');
-    if (assetIndex != -1)
-      return {'value': s.substring(assetIndex), 'isNetwork': false};
+    if (assetIndex != -1) {
+      final assetPath = s.substring(assetIndex);
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final sep = base.endsWith('/') ? '' : '/';
+      if (base.isNotEmpty) {
+        return {'value': '$base$sep$assetPath', 'isNetwork': true};
+      }
+      return {'value': assetPath, 'isNetwork': false};
+    }
     if (s.startsWith('http://') || s.startsWith('https://'))
       return {'value': s, 'isNetwork': true};
     if (s.startsWith('/')) {
@@ -175,6 +183,8 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
     bool tutorBadgeIsNetwork,
     VoidCallback onTap,
   ) {
+    final backendBase = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
@@ -192,13 +202,16 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
-                    ),
-                    image: DecorationImage(
-                      image: AssetImage(image),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: double.infinity,
+                    child: RemoteAsset(
+                      image,
+                      backendBase: backendBase,
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -231,18 +244,16 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: Colors.yellow,
-                            backgroundImage:
-                                (tutorImage.isNotEmpty && tutorImage != 'NULL')
-                                    ? (tutorImage.startsWith('http')
-                                        ? NetworkImage(tutorImage)
-                                            as ImageProvider
-                                        : AssetImage(tutorImage)
-                                            as ImageProvider)
-                                    : AssetImage(learnerProfilePicture)
-                                        as ImageProvider,
+                          ClipOval(
+                            child: RemoteAsset(
+                              tutorImage.isNotEmpty && tutorImage != 'NULL'
+                                  ? tutorImage
+                                  : learnerProfilePicture,
+                              backendBase: backendBase,
+                              width: 24,
+                              height: 24,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                           if (tutorBadge.isNotEmpty)
                             Positioned(
@@ -251,19 +262,13 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
-                                child:
-                                    tutorBadgeIsNetwork
-                                        ? Image.network(
-                                          tutorBadge,
-                                          fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (c, e, s) =>
-                                                  const SizedBox.shrink(),
-                                        )
-                                        : Image.asset(
-                                          tutorBadge,
-                                          fit: BoxFit.cover,
-                                        ),
+                                child: RemoteAsset(
+                                  tutorBadge,
+                                  backendBase: backendBase,
+                                  width: 20,
+                                  height: 20,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                         ],
@@ -302,67 +307,53 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
         alignment: Alignment.center,
         children: [
           if (borderPath.isNotEmpty)
-            borderNetwork
-                ? Image.network(
-                  borderPath,
-                  width: 120,
-                  height: 120,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                )
-                : Image.asset(
-                  borderPath,
-                  width: 120,
-                  height: 120,
-                  fit: BoxFit.cover,
-                ),
+            SizedBox(
+              width: 120,
+              height: 120,
+              child: RemoteAsset(
+                borderPath,
+                backendBase:
+                    dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                width: 120,
+                height: 120,
+                fit: BoxFit.cover,
+              ),
+            ),
 
           ClipRRect(
             borderRadius: BorderRadius.circular(60),
-            child:
-                isNetwork
-                    ? Image.network(
-                      imagePath,
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      errorBuilder:
-                          (_, __, ___) => Image.asset(
-                            'assets/images/mainpage_pictures/profile_pic.png',
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                          ),
-                    )
-                    : Image.asset(
-                      imagePath.isNotEmpty
-                          ? imagePath
-                          : 'assets/images/mainpage_pictures/profile_pic.png',
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                    ),
+            child: SizedBox(
+              width: 100,
+              height: 100,
+              child: RemoteAsset(
+                imagePath.isNotEmpty
+                    ? imagePath
+                    : 'assets/images/mainpage_pictures/profile_pic.png',
+                backendBase:
+                    dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                width: 100,
+                height: 100,
+                fit: BoxFit.cover,
+              ),
+            ),
           ),
 
           if (badgePath.isNotEmpty)
             Positioned(
               right: 0,
               bottom: 0,
-              child:
-                  badgeNetwork
-                      ? Image.network(
-                        badgePath,
-                        width: 30,
-                        height: 30,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      )
-                      : Image.asset(
-                        badgePath,
-                        width: 30,
-                        height: 30,
-                        fit: BoxFit.cover,
-                      ),
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: RemoteAsset(
+                  badgePath,
+                  backendBase:
+                      dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                  width: 30,
+                  height: 30,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
         ],
       ),

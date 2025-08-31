@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens/home/main_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'widgets/remote_asset.dart';
 import 'screens/shop/shop_screen.dart';
 import 'screens/tutor/tutor_session.dart';
 import 'screens/register/register_screen.dart';
@@ -344,7 +345,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   SizedBox(height: 5),
 
-                  Image.asset('assets/images/skillhive_logo.png', height: 250),
+                  RemoteAsset(
+                    'assets/images/skillhive_logo.png',
+                    height: 250,
+                    backendBase:
+                        dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000',
+                  ),
 
                   SizedBox(height: 5),
 
@@ -495,9 +501,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   Stack(
                     alignment: Alignment.center,
                     children: [
-                      Image.asset(
-                        'assets/images/login_pictures/gueststone.png',
+                      Image.network(
+                        '${dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000'}/assets/images/login_pictures/gueststone.png',
                         width: 230,
+                        errorBuilder:
+                            (c, e, s) => Image.asset(
+                              'assets/images/login_pictures/gueststone.png',
+                              width: 230,
+                            ),
                       ),
                       ElevatedButton(
                         onPressed: () {

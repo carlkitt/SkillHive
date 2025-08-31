@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/screens/tutor/tutor_session.dart';
 import 'dart:convert';
 import 'package:skillhive/data/learner_profile.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class SkillsSection extends StatelessWidget {
   const SkillsSection({super.key});
@@ -300,6 +301,8 @@ class SkillsSection extends StatelessWidget {
     bool tutorBadgeIsNetwork,
     VoidCallback onTap,
   ) {
+    final backendBase = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
@@ -317,14 +320,19 @@ class SkillsSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
-                    ),
-                    image: DecorationImage(
-                      image: AssetImage(image),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: double.infinity,
+                    child: RemoteAsset(
+                      image,
+                      backendBase: backendBase,
                       fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
                     ),
                   ),
                 ),
@@ -356,18 +364,27 @@ class SkillsSection extends StatelessWidget {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: Colors.yellow,
-                            backgroundImage:
-                                (tutorImage.isNotEmpty && tutorImage != 'NULL')
-                                    ? (tutorImage.startsWith('http')
-                                        ? NetworkImage(tutorImage)
-                                            as ImageProvider
-                                        : AssetImage(tutorImage)
-                                            as ImageProvider)
-                                    : AssetImage(learnerProfilePicture)
-                                        as ImageProvider,
+                          ClipOval(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child:
+                                  (tutorImage.isNotEmpty &&
+                                          tutorImage != 'NULL')
+                                      ? RemoteAsset(
+                                        tutorImage,
+                                        backendBase: backendBase,
+                                        width: 24,
+                                        height: 24,
+                                        fit: BoxFit.cover,
+                                      )
+                                      : Image.asset(
+                                        learnerProfilePicture,
+                                        fit: BoxFit.cover,
+                                        width: 24,
+                                        height: 24,
+                                      ),
+                            ),
                           ),
                           if (tutorBadge.isNotEmpty)
                             Positioned(
@@ -376,19 +393,13 @@ class SkillsSection extends StatelessWidget {
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
-                                child:
-                                    tutorBadgeIsNetwork
-                                        ? Image.network(
-                                          tutorBadge,
-                                          fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (c, e, s) =>
-                                                  const SizedBox.shrink(),
-                                        )
-                                        : Image.asset(
-                                          tutorBadge,
-                                          fit: BoxFit.cover,
-                                        ),
+                                child: RemoteAsset(
+                                  tutorBadge,
+                                  backendBase: backendBase,
+                                  width: 20,
+                                  height: 20,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                         ],

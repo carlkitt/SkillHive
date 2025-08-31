@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:skillhive/data/learner_profile.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 class SearchResults extends StatelessWidget {
   final List<Map<String, dynamic>> searchResults;
@@ -38,9 +40,7 @@ class SearchResults extends StatelessWidget {
           tutor,
           tutorImage,
           image,
-          () {
-            // Default tap: no-op. If you want navigation to session details, pass a callback in future.
-          },
+          () {},
         );
       },
     );
@@ -55,6 +55,8 @@ class SearchResults extends StatelessWidget {
     String image,
     VoidCallback onTap,
   ) {
+    final backendBase = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(12),
@@ -72,14 +74,19 @@ class SearchResults extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
-                    ),
-                    image: DecorationImage(
-                      image: AssetImage(image),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: double.infinity,
+                    child: RemoteAsset(
+                      image,
+                      width: double.infinity,
+                      height: double.infinity,
                       fit: BoxFit.cover,
+                      backendBase: backendBase,
                     ),
                   ),
                 ),
@@ -107,19 +114,25 @@ class SearchResults extends StatelessWidget {
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircleAvatar(
-                        radius: 12,
-                        backgroundColor: Colors.yellow,
-                        backgroundImage:
+                    ClipOval(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child:
                             (tutorImage.isNotEmpty && tutorImage != 'NULL')
-                                ? (tutorImage.startsWith('http')
-                                    ? NetworkImage(tutorImage) as ImageProvider
-                                    : AssetImage(tutorImage) as ImageProvider)
-                                : AssetImage(learnerProfilePicture)
-                                    as ImageProvider,
+                                ? RemoteAsset(
+                                  tutorImage,
+                                  width: 24,
+                                  height: 24,
+                                  fit: BoxFit.cover,
+                                  backendBase: backendBase,
+                                )
+                                : Image.asset(
+                                  learnerProfilePicture,
+                                  width: 24,
+                                  height: 24,
+                                  fit: BoxFit.cover,
+                                ),
                       ),
                     ),
                     const SizedBox(width: 8),

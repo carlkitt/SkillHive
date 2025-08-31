@@ -11,6 +11,7 @@ import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
 import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add this import
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 import 'package:skillhive/screens/profile/edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -68,8 +69,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (RegExp(r'^\d+\$').hasMatch(s) || s.length <= 3)
       return {'value': '', 'isNetwork': false};
     final assetIndex = s.indexOf('assets/');
-    if (assetIndex != -1)
-      return {'value': s.substring(assetIndex), 'isNetwork': false};
+    if (assetIndex != -1) {
+      final assetPath = s.substring(assetIndex);
+      final base = dotenv.env['API_BASE_URL'] ?? '';
+      final sep = base.endsWith('/') ? '' : '/';
+      if (base.isNotEmpty) {
+        return {'value': '$base$sep$assetPath', 'isNetwork': true};
+      }
+      return {'value': assetPath, 'isNetwork': false};
+    }
     if (s.startsWith('http://') || s.startsWith('https://'))
       return {'value': s, 'isNetwork': true};
     if (s.startsWith('/')) {
@@ -104,7 +112,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         elevation: 0,
         title: Row(
           children: [
-            Image.asset('assets/images/skillhive_logo.png', height: 40),
+            // Use RemoteAsset to prefer backend-hosted asset with packaged fallback
+            RemoteAsset(
+              'assets/images/skillhive_logo.png',
+              height: 40,
+              backendBase: dotenv.env['API_BASE_URL'] ?? '',
+            ),
             const Spacer(),
             IconButton(
               icon: const Icon(Icons.message),
@@ -216,74 +229,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Stack(
                           alignment: Alignment.center,
                           children: [
-                            CircleAvatar(
-                              radius: 45, // Profile border size
-                              backgroundImage: AssetImage(
-                                learnerProfileBorder, // <-- Use centralized border
+                            // Profile border (decorative)
+                            ClipOval(
+                              child: RemoteAsset(
+                                learnerProfileBorder,
+                                width: 90,
+                                height: 90,
+                                backendBase: dotenv.env['API_BASE_URL'] ?? '',
                               ),
                             ),
-                            CircleAvatar(
-                              radius: 40, // Profile picture size
-                              backgroundColor: Colors.transparent,
+                            // Profile picture
+                            ClipOval(
                               child: Builder(
                                 builder: (ctx) {
                                   final norm = _normalizeImage(
                                     stats['profile_pic_url'],
                                   );
                                   final val = norm['value']?.toString() ?? '';
-                                  final isNet = norm['isNetwork'] == true;
-                                  if (isNet && val.isNotEmpty) {
-                                    return ClipOval(
-                                      child: Image.network(
-                                        val,
-                                        width: 80,
-                                        height: 80,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (c, e, s) => Image.asset(
-                                              learnerProfilePicture,
-                                              width: 80,
-                                              height: 80,
-                                              fit: BoxFit.cover,
-                                            ),
-                                      ),
-                                    );
-                                  }
                                   if (val.isNotEmpty) {
-                                    try {
-                                      return ClipOval(
-                                        child: Image.asset(
-                                          val,
-                                          width: 80,
-                                          height: 80,
-                                          fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (c, e, s) => Image.asset(
-                                                learnerProfilePicture,
-                                                width: 80,
-                                                height: 80,
-                                                fit: BoxFit.cover,
-                                              ),
-                                        ),
-                                      );
-                                    } catch (_) {
-                                      return ClipOval(
-                                        child: Image.asset(
-                                          learnerProfilePicture,
-                                          width: 80,
-                                          height: 80,
-                                          fit: BoxFit.cover,
-                                        ),
-                                      );
-                                    }
-                                  }
-                                  return ClipOval(
-                                    child: Image.asset(
-                                      learnerProfilePicture,
+                                    return RemoteAsset(
+                                      val,
                                       width: 80,
                                       height: 80,
-                                      fit: BoxFit.cover,
-                                    ),
+                                      backendBase:
+                                          dotenv.env['API_BASE_URL'] ?? '',
+                                    );
+                                  }
+                                  return Image.asset(
+                                    learnerProfilePicture,
+                                    width: 80,
+                                    height: 80,
+                                    fit: BoxFit.cover,
                                   );
                                 },
                               ),
@@ -291,10 +267,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Positioned(
                               top: 5,
                               right: 5,
-                              child: CircleAvatar(
-                                radius: 12,
-                                backgroundImage: AssetImage(
-                                  learnerBadge, // <-- Use centralized badge
+                              child: ClipOval(
+                                child: RemoteAsset(
+                                  learnerBadge,
+                                  width: 24,
+                                  height: 24,
+                                  backendBase: dotenv.env['API_BASE_URL'] ?? '',
                                 ),
                               ),
                             ),
