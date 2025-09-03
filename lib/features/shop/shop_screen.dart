@@ -6,6 +6,8 @@ import '../../../screens/shop/widgets/horizontal_list.dart';
 import '../../../screens/shop/widgets/shop_item.dart';
 import '../../../data/shop_mock_data.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 import '../../../providers/cart_provider.dart';
 // ...existing imports...
 
@@ -108,27 +110,22 @@ class ShopScreen extends StatelessWidget {
                   children: [
                     Stack(
                       children: [
-                        const Icon(
-                          Icons.bug_report,
-                          color: Colors.green,
-                          size: 26,
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.yellow[700],
-                              shape: BoxShape.circle,
-                            ),
-                            padding: const EdgeInsets.all(2),
-                            child: const Icon(
-                              Icons.message,
-                              size: 12,
+                        Builder(
+                          builder: (context) {
+                            final base =
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000';
+                            final sep = base.endsWith('/') ? '' : '/';
+                            return ImageIcon(
+                              NetworkImage(
+                                '$base${sep}assets/images/session_icons/start_the_buzz.png',
+                              ),
                               color: Colors.black,
-                            ),
-                          ),
+                              size: 26,
+                            );
+                          },
                         ),
+                        // overlay badge removed: only backend icon will be shown
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -156,27 +153,22 @@ class ShopScreen extends StatelessWidget {
                     Stack(
                       alignment: Alignment.center,
                       children: [
-                        const Icon(
-                          Icons.shopping_cart,
-                          color: Colors.green,
-                          size: 26,
-                        ),
-                        Positioned(
-                          right: 2,
-                          top: 2,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.yellow[700],
-                              shape: BoxShape.circle,
-                            ),
-                            padding: const EdgeInsets.all(2),
-                            child: const Icon(
-                              Icons.hive,
-                              size: 12,
+                        Builder(
+                          builder: (context) {
+                            final base =
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000';
+                            final sep = base.endsWith('/') ? '' : '/';
+                            return ImageIcon(
+                              NetworkImage(
+                                '$base${sep}assets/images/session_icons/catch_the_skill.png',
+                              ),
                               color: Colors.black,
-                            ),
-                          ),
+                              size: 32,
+                            );
+                          },
                         ),
+                        // overlay badge removed: only backend icon will be shown
                       ],
                     ),
                     const SizedBox(height: 2),

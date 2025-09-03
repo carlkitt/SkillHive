@@ -432,7 +432,10 @@ class CartSessionCard extends StatelessWidget {
       elevation: 0,
       margin: EdgeInsets.zero,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 120, maxHeight: 140),
+        // Ensure the card has enough vertical room for image + paddings +
+        // button. Setting a slightly larger minHeight prevents the RenderFlex
+        // from overflowing on the bottom (observed ~13px overflow).
+        constraints: const BoxConstraints(minHeight: 140),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -475,7 +478,8 @@ class CartSessionCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       children: [
@@ -649,15 +653,19 @@ class CartSessionCard extends StatelessWidget {
                     ),
                     Row(
                       children: [
-                        Text(
-                          '₱${priceStr}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Colors.black,
+                        Flexible(
+                          child: Text(
+                            '₱${priceStr}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.black,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         SizedBox(
                           height: 28,
                           child: ElevatedButton(

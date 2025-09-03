@@ -10,8 +10,26 @@ class FeedbackModel {
     } catch (_) {
       ratingDouble = 0.0;
     }
+    // Support multiple possible profile url field names returned by different APIs
+    String profile = '';
+    final candidates = [
+      'profileUrl',
+      'profile_url',
+      'profile',
+      'profile_pic_url',
+      'profile_pic',
+      'avatar',
+    ];
+    for (final k in candidates) {
+      if (json.containsKey(k) && json[k] != null) {
+        profile = json[k].toString();
+        break;
+      }
+    }
+
     return FeedbackModel(
-      profileUrl: json['profileUrl'] ?? '',
+      id: json['id']?.toString() ?? json['feedbackId']?.toString() ?? '',
+      profileUrl: profile,
       name: json['name'] ?? '',
       helpfulCount: int.tryParse(json['helpfulCount']?.toString() ?? '0') ?? 0,
       rating: ratingDouble,
@@ -19,20 +37,25 @@ class FeedbackModel {
       date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
       tutorId: json['tutorId']?.toString() ?? '',
       sessionId: json['sessionId']?.toString() ?? '',
+      userId: json['userId']?.toString() ?? '',
       isHelpful: json['isHelpful'] == true || json['isHelpful'] == 'true',
     );
   }
+
+  final String id;
   final String profileUrl;
   final String name;
-  final int helpfulCount;
+  int helpfulCount;
   final double rating;
   final String comment;
   final DateTime date;
-  final bool isHelpful;
+  bool isHelpful;
   final String tutorId;
   final String sessionId;
+  final String userId;
 
   FeedbackModel({
+    this.id = '',
     required this.profileUrl,
     required this.name,
     required this.helpfulCount,
@@ -42,5 +65,22 @@ class FeedbackModel {
     required this.tutorId,
     required this.sessionId,
     this.isHelpful = false,
+    this.userId = '',
   });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'profileUrl': profileUrl,
+      'name': name,
+      'helpfulCount': helpfulCount,
+      'rating': rating,
+      'comment': comment,
+      'date': date.toIso8601String(),
+      'isHelpful': isHelpful,
+      'tutorId': tutorId,
+      'sessionId': sessionId,
+      'userId': userId,
+    };
+  }
 }

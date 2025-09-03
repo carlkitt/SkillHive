@@ -302,8 +302,179 @@ class _LoginScreenState extends State<LoginScreen> {
         await prefs.setString('user_id', userId.toString());
         debugPrint('JWT token saved: $token');
         debugPrint('User ID saved: $userId');
-        // Mark user as active now that they're logged in
-        await setUserStatus('active');
+
+        // Persist commonly-used user fields so UI routing can detect tutors.
+        try {
+          // The API may return a nested user object or fields at top-level.
+          Map<String, dynamic> userMap = {};
+          if (data.containsKey('user') && data['user'] is Map) {
+            userMap = Map<String, dynamic>.from(data['user']);
+          } else if (data.containsKey('profile') && data['profile'] is Map) {
+            userMap = Map<String, dynamic>.from(data['profile']);
+          } else {
+            userMap = Map<String, dynamic>.from(data);
+          }
+
+          String read(List<String> keys) {
+            for (final k in keys) {
+              if (userMap.containsKey(k) && userMap[k] != null)
+                return userMap[k].toString();
+            }
+            return '';
+          }
+
+          final roleVal = read([
+            'role',
+            'user_role',
+            'user_type',
+            'type',
+            'account_type',
+          ]);
+          if (roleVal.isNotEmpty) await prefs.setString('role', roleVal);
+
+          final nameVal = read(['full_name', 'fullname', 'name']);
+          if (nameVal.isNotEmpty) await prefs.setString('full_name', nameVal);
+
+          final profileUrl = read([
+            'profileUrl',
+            'profile_url',
+            'profile_pic_url',
+            'profile_pic',
+            'profile_picture',
+            'avatar',
+          ]);
+          if (profileUrl.isNotEmpty)
+            await prefs.setString('profile_pic_url', profileUrl);
+
+          final courseVal = read(['course']);
+          if (courseVal.isNotEmpty) await prefs.setString('course', courseVal);
+
+          // totalRating may be numeric; try to parse and store as double if possible
+          try {
+            final tr =
+                userMap['totalRating'] ??
+                userMap['rating'] ??
+                userMap['total_rating'];
+            if (tr != null) {
+              final d = double.tryParse(tr.toString());
+              if (d != null) await prefs.setDouble('totalRating', d);
+            }
+          } catch (_) {}
+
+          // totalSessions
+          try {
+            final ts =
+                userMap['totalSessions'] ??
+                userMap['total_sessions'] ??
+                userMap['successful_sessions'];
+            if (ts != null) {
+              final i = int.tryParse(ts.toString());
+              if (i != null) await prefs.setInt('totalSessions', i);
+            }
+          } catch (_) {}
+
+          // available days may be array or comma string
+          try {
+            final ad = userMap['availableDays'] ?? userMap['available_days'];
+            if (ad != null) {
+              if (ad is List) {
+                await prefs.setString('available_days', ad.join(','));
+              } else {
+                await prefs.setString('available_days', ad.toString());
+              }
+            }
+          } catch (_) {}
+
+          // If role indicates tutor, set a helper flag
+          final roleNormalized = roleVal.toLowerCase();
+          if (roleNormalized.contains('tutor') ||
+              roleNormalized.contains('teacher')) {
+            await prefs.setString('is_tutor', '1');
+          }
+        } catch (e) {
+          debugPrint('Failed to persist extra user fields: $e');
+        }
+
+        // If the login response didn't include role info, try to fetch the
+        // full user profile from the backend and persist additional fields.
+        try {
+          final apiBase = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+          final client = http.Client();
+          late http.Response profileResp;
+          // Try common endpoints in order until one returns 200
+          final endpoints = [
+            '$apiBase/api/user/$userId',
+            '$apiBase/api/profile/$userId',
+            '$apiBase/api/user/profile',
+            '$apiBase/api/profile',
+          ];
+          for (final url in endpoints) {
+            try {
+              profileResp = await client
+                  .get(
+                    Uri.parse(url),
+                    headers: {
+                      'Authorization': 'Bearer $token',
+                      'Content-Type': 'application/json',
+                    },
+                  )
+                  .timeout(const Duration(seconds: 4));
+              if (profileResp.statusCode == 200) break;
+            } catch (_) {}
+          }
+          if (profileResp.statusCode == 200) {
+            try {
+              final Map<String, dynamic> prof = jsonDecode(profileResp.body);
+              // If API wraps the user in 'user' or 'data', extract it
+              Map<String, dynamic> userMap = {};
+              if (prof.containsKey('user') && prof['user'] is Map)
+                userMap = Map<String, dynamic>.from(prof['user']);
+              else if (prof.containsKey('data') && prof['data'] is Map)
+                userMap = Map<String, dynamic>.from(prof['data']);
+              else
+                userMap = prof;
+
+              Future<void> saveIfNotEmpty(String key, dynamic val) async {
+                if (val == null) return;
+                final s = val.toString();
+                if (s.isEmpty) return;
+                await prefs.setString(key, s);
+              }
+
+              await saveIfNotEmpty('role', userMap['role'] ?? userMap['type']);
+              await saveIfNotEmpty(
+                'full_name',
+                userMap['full_name'] ?? userMap['fullname'] ?? userMap['name'],
+              );
+              await saveIfNotEmpty(
+                'profile_pic_url',
+                userMap['profileUrl'] ??
+                    userMap['profile_pic_url'] ??
+                    userMap['profile_pic'],
+              );
+              if ((userMap['role'] ?? '').toString().toLowerCase().contains(
+                'tutor',
+              )) {
+                await prefs.setString('is_tutor', '1');
+              }
+            } catch (e) {
+              debugPrint('Failed to parse profile response: $e');
+            }
+          }
+        } catch (e) {
+          debugPrint('Profile fetch failed: $e');
+        } finally {
+          // Mark user as active now that they're logged in
+          await setUserStatus('active');
+        }
+
+        // Debug: print persisted preference keys relevant to role detection
+        try {
+          final prefs2 = await SharedPreferences.getInstance();
+          debugPrint(
+            'PREFS: role=${prefs2.getString('role')}, is_tutor=${prefs2.getString('is_tutor')}, user=${prefs2.getString('user')}, full_name=${prefs2.getString('full_name')}, profile_pic_url=${prefs2.getString('profile_pic_url')}',
+          );
+        } catch (_) {}
       }
       Navigator.pushReplacement(
         context,

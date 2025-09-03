@@ -41,6 +41,7 @@ const bookingsRoutes = require('./routes/bookings');
 const feedbackRoutes = require('./routes/feedback');
 const featuredTutorsRoutes = require('./routes/featured_tutors');
 const leaderboardRoutes = require('./routes/leaderboard');
+const tutorBookingsRoutes = require('./routes/tutor_bookings');
 
 // =======================
 // App Setup
@@ -49,10 +50,17 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Serve static assets (images, uploads) from backend for frontend consumption
+// Serve static assets (images, uploads) from the repository assets/ folder
 // Frontend may call e.g. http://<backend>/assets/images/skillhive_logo.png
 const path = require('path');
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
+// Serve from backend/src/assets if present, otherwise fall back to repo root assets/
+const backendAssets = path.join(__dirname, 'assets');
+const repoAssets = path.join(__dirname, '..', '..', 'assets');
+if (require('fs').existsSync(backendAssets)) {
+    app.use('/assets', express.static(backendAssets));
+} else {
+    app.use('/assets', express.static(repoAssets));
+}
 
 // Ensure logs directory exists and add a simple request logger that writes
 // each incoming request to a file so we can inspect requests that triggered
@@ -91,6 +99,7 @@ app.use('/api/conversation', conversationRoutes);
 app.use('/api/message', messageRoutes);
 app.use('/api', availableTimeRoutes);
 app.use('/api/bookings', bookingsRoutes);
+app.use('/api', tutorBookingsRoutes);
 
 // =======================
 // Server Start (with WebSocket)

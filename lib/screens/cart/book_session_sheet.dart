@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 import '../../models/available_time.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
+import 'package:skillhive/services/booking_service.dart';
+import '../../providers/cart_provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../models/voucher.dart';
 
@@ -187,9 +192,28 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                     session['image'] != null
                         ? ClipRRect(
                           borderRadius: BorderRadius.circular(6),
-                          child: Image.network(
-                            session['image'],
-                            fit: BoxFit.cover,
+                          child: Builder(
+                            builder: (ctx) {
+                              final img = session['image'].toString();
+                              if (img.startsWith('file://')) {
+                                try {
+                                  final path = Uri.parse(img).toFilePath();
+                                  return Image.file(
+                                    File(path),
+                                    fit: BoxFit.cover,
+                                  );
+                                } catch (_) {}
+                              }
+                              try {
+                                if (img.startsWith('/') ||
+                                    img.contains(':\\')) {
+                                  final f = File(img);
+                                  if (f.existsSync())
+                                    return Image.file(f, fit: BoxFit.cover);
+                                }
+                              } catch (_) {}
+                              return Image.network(img, fit: BoxFit.cover);
+                            },
                           ),
                         )
                         : Icon(Icons.image, size: 40, color: Colors.grey),
@@ -351,11 +375,60 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                         if (widget.onConfirm != null) {
                           await widget.onConfirm!(payload);
                         } else {
-                          // default behavior: just print chosen slot
-                          // ignore: avoid_print
-                          print(
-                            'Booking chosen slot: ${chosen.id} session:${chosen.sessionId}',
-                          );
+                          // Default behavior when no onConfirm provided:
+                          // Try immediate booking, fall back to add-to-cart.
+                          Navigator.of(context).pop();
+                          try {
+                            final availId = chosen.id ?? 0;
+                            if (availId > 0) {
+                              debugPrint(
+                                'BOOKING: attempting immediate book available_time_id=$availId voucher=${selectedVoucher?.id}',
+                              );
+                              final resp =
+                                  await BookingService.bookAvailableTime(
+                                    availId,
+                                    voucherInventoryId:
+                                        selectedVoucher != null
+                                            ? int.tryParse(selectedVoucher!.id)
+                                            : null,
+                                  );
+                              debugPrint('BOOKING: server response=$resp');
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Booking successful'),
+                                ),
+                              );
+                              return;
+                            }
+                            throw Exception('Invalid available id');
+                          } catch (e) {
+                            debugPrint(
+                              'BOOKING: immediate booking failed: $e — falling back to add-to-cart',
+                            );
+                            // add to cart
+                            final provider = Provider.of<CartProvider>(
+                              context,
+                              listen: false,
+                            );
+                            final sessionMap = Map<String, dynamic>.from(
+                              session,
+                            );
+                            sessionMap['chosen_slot'] = {
+                              'id': chosen.id,
+                              'day': chosen.day,
+                              'time': chosen.time,
+                              'sessionId': chosen.sessionId,
+                            };
+                            await provider.add(sessionMap);
+                            Navigator.pushNamed(context, '/hivecart');
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Booking failed: ${e.toString()} — item added to cart',
+                                ),
+                              ),
+                            );
+                          }
                         }
                       }
                       : null,

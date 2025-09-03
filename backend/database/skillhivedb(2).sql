@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Aug 25, 2025 at 03:47 AM
+-- Generation Time: Sep 03, 2025 at 05:11 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -81,14 +81,14 @@ CREATE TABLE `available_times` (
 --
 
 INSERT INTO `available_times` (`id`, `user_id`, `session_id`, `day`, `time`, `booked`, `capacity`, `ongoing`, `created_at`, `updated_at`) VALUES
-(1, 4, 6, 'Monday', '09:00-10:00', 0, 4, 0, '2025-08-20 08:00:00', '2025-08-21 11:01:43'),
+(1, 4, 6, 'Monday', '09:00-10:00', 1, 4, 0, '2025-08-20 08:00:00', '2025-09-02 23:43:30'),
 (2, 4, 6, 'Wednesday', '14:00-15:00', 1, 4, 1, '2025-08-20 08:05:00', '2025-08-21 22:41:33'),
-(3, 5, 7, 'Tuesday', '10:00-11:00', 2, 3, 0, '2025-08-20 09:00:00', '2025-08-21 22:35:23'),
+(3, 5, 7, 'Tuesday', '10:00-11:00', 4, 3, 0, '2025-08-20 09:00:00', '2025-09-03 21:52:06'),
 (4, 5, NULL, 'Thursday', '16:00-17:00', 0, 5, 0, '2025-08-20 09:05:00', '2025-08-20 09:05:00'),
 (5, 6, 10, 'Monday', '18:00-19:00', 1, 2, 1, '2025-08-20 10:00:00', '2025-08-21 11:01:43'),
-(6, 6, 8, 'Friday', '08:00-09:00', 0, 3, 0, '2025-08-20 10:10:00', '2025-08-21 11:01:43'),
-(7, 7, 9, 'Saturday', '11:00-12:00', 0, 6, 0, '2025-08-20 11:00:00', '2025-08-21 11:01:43'),
-(8, 7, 9, 'Sunday', '13:00-14:00', 0, 4, 0, '2025-08-20 11:05:00', '2025-08-21 11:01:43');
+(6, 6, 8, 'Friday', '08:00-09:00', 2, 3, 0, '2025-08-20 10:10:00', '2025-09-03 21:54:18'),
+(7, 7, 9, 'Saturday', '11:00-12:00', 4, 6, 0, '2025-08-20 11:00:00', '2025-09-03 21:50:06'),
+(8, 7, 9, 'Sunday', '13:00-14:00', 3, 4, 0, '2025-08-20 11:05:00', '2025-09-03 20:08:04');
 
 -- --------------------------------------------------------
 
@@ -101,8 +101,28 @@ CREATE TABLE `bookings` (
   `available_time_id` int(11) NOT NULL,
   `user_id` varchar(20) NOT NULL,
   `status` enum('booked','cancelled') DEFAULT 'booked',
-  `booked_at` datetime DEFAULT current_timestamp()
+  `booked_at` datetime DEFAULT current_timestamp(),
+  `session_id` int(11) DEFAULT NULL,
+  `tutor_id` int(11) DEFAULT NULL,
+  `price_charged` decimal(10,2) DEFAULT NULL,
+  `voucher_inventory_id` int(11) DEFAULT NULL,
+  `voucher_item_id` int(11) DEFAULT NULL,
+  `voucher_code` varchar(64) DEFAULT NULL,
+  `voucher_discount` decimal(10,2) DEFAULT NULL,
+  `price_before` decimal(10,2) DEFAULT NULL,
+  `price_after` decimal(10,2) DEFAULT NULL,
+  `voucher_used_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `bookings`
+--
+
+INSERT INTO `bookings` (`id`, `available_time_id`, `user_id`, `status`, `booked_at`, `session_id`, `tutor_id`, `price_charged`, `voucher_inventory_id`, `voucher_item_id`, `voucher_code`, `voucher_discount`, `price_before`, `price_after`, `voucher_used_at`) VALUES
+(4, 1, '202300001', 'booked', '2025-09-02 23:43:30', 6, 4, 100.00, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+(13, 7, '202300001', 'booked', '2025-09-03 21:50:06', 9, 7, 100.00, NULL, NULL, NULL, NULL, 100.00, 100.00, '2025-09-03 21:50:06'),
+(14, 3, '202300001', 'booked', '2025-09-03 21:52:06', 7, 6, 90.00, 4, 4, 'SUMMER10', 10.00, 100.00, 90.00, '2025-09-03 21:52:06'),
+(15, 6, '202300001', 'booked', '2025-09-03 21:54:18', 8, 6, 90.00, 6, 21, 'VCHR0021', 10.00, 100.00, 90.00, '2025-09-03 21:54:18');
 
 -- --------------------------------------------------------
 
@@ -152,7 +172,8 @@ INSERT INTO `conversations` (`conversation_id`, `type`, `title`, `created_at`) V
 (2, 'direct', NULL, '2025-08-19 14:21:30'),
 (3, 'direct', NULL, '2025-08-19 20:55:42'),
 (4, 'direct', NULL, '2025-08-21 17:49:04'),
-(5, 'direct', NULL, '2025-08-22 01:00:38');
+(5, 'direct', NULL, '2025-08-22 01:00:38'),
+(6, 'direct', NULL, '2025-09-01 21:48:21');
 
 -- --------------------------------------------------------
 
@@ -180,7 +201,9 @@ INSERT INTO `conversation_participants` (`id`, `conversation_id`, `user_id`) VAL
 (7, 4, 3),
 (8, 4, 15),
 (9, 5, 3),
-(10, 5, 6);
+(10, 5, 6),
+(11, 6, 2),
+(12, 6, 6);
 
 -- --------------------------------------------------------
 
@@ -255,8 +278,7 @@ INSERT INTO `featured_tutors` (`id`, `category_id`, `tutor_id`, `position`, `act
 
 CREATE TABLE `feedback` (
   `id` int(11) NOT NULL,
-  `profile_url` varchar(255) DEFAULT NULL,
-  `name` varchar(100) DEFAULT NULL,
+  `user_id` int(11) DEFAULT NULL,
   `helpful_count` int(11) DEFAULT 0,
   `rating` int(11) NOT NULL,
   `comment` text DEFAULT NULL,
@@ -264,6 +286,33 @@ CREATE TABLE `feedback` (
   `is_helpful` tinyint(1) DEFAULT 0,
   `tutor_id` int(50) DEFAULT NULL,
   `session_id` int(50) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `feedback`
+--
+
+INSERT INTO `feedback` (`id`, `user_id`, `helpful_count`, `rating`, `comment`, `date`, `is_helpful`, `tutor_id`, `session_id`) VALUES
+(1, 2, 3, 5, 'Great session — very clear explanations!', '2025-09-01 05:39:36', 1, 6, 8),
+(2, 2, 1, 4, 'Useful examples, would recommend.', '2025-08-29 05:39:36', 1, 4, 6),
+(3, 3, 0, 3, 'Good, but pacing was a little fast.', '2025-08-22 05:39:36', 0, 6, 7),
+(4, 15, 2, 5, 'Excellent — helped me pass my test!', '2025-08-02 05:39:36', 1, 6, 7),
+(5, 3, 3, 5, 'Great session — very clear explanations!', '2025-09-01 06:03:24', 1, 4, 6),
+(6, 15, 1, 4, 'Useful examples, would recommend.', '2025-08-29 06:03:24', 1, 4, 6),
+(7, 3, 0, 3, 'Good, but pacing was a little fast.', '2025-08-22 06:03:24', 0, 6, 7),
+(8, 15, 2, 5, 'Excellent — helped me pass my test!', '2025-08-02 06:03:24', 1, 6, 7);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `feedback_helpful`
+--
+
+CREATE TABLE `feedback_helpful` (
+  `id` int(11) NOT NULL,
+  `feedback_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -386,7 +435,8 @@ INSERT INTO `messages` (`id`, `conversation_id`, `from_user_id`, `to_user_id`, `
 (55, 1, 2, 3, 'TDSYTDD', 'text', NULL, '2025-08-21 16:56:55', NULL, NULL, 0),
 (56, 4, 3, 15, 'Hoy', 'text', NULL, '2025-08-21 17:49:07', NULL, NULL, 0),
 (57, 4, 15, 3, 'Alin', 'text', NULL, '2025-08-21 17:52:01', NULL, NULL, 0),
-(58, 5, 3, 6, 'jorgeee', 'text', NULL, '2025-08-22 01:00:48', NULL, NULL, 0);
+(58, 5, 3, 6, 'jorgeee', 'text', NULL, '2025-08-22 01:00:48', NULL, NULL, 0),
+(59, 6, 2, 6, 'Jorge may piso ka', 'text', NULL, '2025-09-01 21:48:33', NULL, NULL, 0);
 
 -- --------------------------------------------------------
 
@@ -616,35 +666,42 @@ CREATE TABLE `shop_items` (
   `description` text DEFAULT NULL,
   `image_url` varchar(255) DEFAULT NULL,
   `cost` int(11) DEFAULT NULL,
-  `level_required` int(11) DEFAULT 0
+  `level_required` int(11) DEFAULT 0,
+  `voucher_code` varchar(64) DEFAULT NULL,
+  `discount_type` enum('percent','fixed') DEFAULT NULL,
+  `discount_value` decimal(10,2) DEFAULT NULL,
+  `expires_at` datetime DEFAULT NULL,
+  `usage_limit` int(11) DEFAULT NULL,
+  `per_user_limit` int(11) DEFAULT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `shop_items`
 --
 
-INSERT INTO `shop_items` (`item_id`, `name`, `type`, `description`, `image_url`, `cost`, `level_required`) VALUES
-(1, 'Beginner_border', 'border', 'Beginner border for leaners', 'assets/images/shop_items/profile_boarder.png', 0, 2),
-(2, 'Blue Border', 'border', 'Stylish blue border for your profile.', 'assets/images/shop_items/profile_boarder.png', 100, 1),
-(3, 'Golden Badge', 'badge', 'Shiny golden badge to show off achievements.', 'assets/images/shop_items/badge.png', 200, 2),
-(4, 'Voucher: 10% Off', 'voucher', 'Get 10% off on selected services.', 'assets/images/shop_items/voucher.png', 150, 2),
-(5, 'Red Border', 'border', 'Fiery red border for standout profiles.', 'assets/images/shop_items/profile_boarder.png', 120, 1),
-(6, 'Silver Badge', 'badge', 'Elegant silver badge for mid-tier users.', 'assets/images/shop_items/badge.png', 180, 1),
-(7, 'Voucher: Free Session', 'voucher', 'Redeem 1 free tutor session.', 'assets/images/vouchers/voucher.png', 300, 5),
-(8, 'Green Border', 'border', 'Fresh green border to refresh your profile.', 'assets/images/shop_items/profile_boarder.png', 110, 5),
-(9, 'Bronze Badge', 'badge', 'Starter badge for new users.', 'assets/images/shop_items/badge.png', 80, 5),
-(10, 'Voucher: 1 Extra Spin', 'voucher', 'Grants one extra spin in games.', 'assets/images/vouchers/voucher.png', 90, 5),
-(11, 'Black Border', 'border', 'Dark and cool black profile border.', 'assets/images/shop_items/profile_boarder.png', 140, 2),
-(12, 'Platinum Badge', 'badge', 'Premium badge for elite members.', 'assets/images/shop_items/badge.png', 250, 6),
-(13, 'Voucher: Skip Queue', 'voucher', 'Skip verification request queue.', 'assets/images/vouchers/voucher.png', 170, 1),
-(14, 'Animated Flame Border', 'border', 'Animated flames around your profile.', 'assets/images/shop_items/profile_boarder.png', 300, 2),
-(15, 'Badge of Honor', 'badge', 'Awarded to top-performing users.', 'assets/images/shop_items/badge.png', 220, 4),
-(16, 'Voucher: Double Points', 'voucher', 'Earn double points in activities.', 'assets/images/vouchers/voucher.png', 190, 1),
-(17, 'Rainbow Border', 'border', 'A colorful border for your flair.', 'assets/images/shop_items/profile_boarder.png', 200, 3),
-(18, 'Mystery Badge', 'badge', '', 'assets/images/shop_items/badge.png', 210, 0),
-(19, 'Voucher: Random Reward', 'voucher', 'Get a random in-app item.', 'assets/images/vouchers/voucher.png', 160, 0),
-(20, 'Glitch Border', 'border', 'Glitch-style border effect.', 'assets/images/shop_items/profile_boarder.png', 130, 0),
-(21, 'Voucher: Free Customization', 'voucher', 'Free avatar or theme customization.', 'assets/images/vouchers/voucher.png', 230, 0);
+INSERT INTO `shop_items` (`item_id`, `name`, `type`, `description`, `image_url`, `cost`, `level_required`, `voucher_code`, `discount_type`, `discount_value`, `expires_at`, `usage_limit`, `per_user_limit`, `active`) VALUES
+(1, 'Beginner_border', 'border', 'Beginner border for leaners', 'assets/images/shop_items/profile_boarder.png', 0, 2, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(2, 'Blue Border', 'border', 'Stylish blue border for your profile.', 'assets/images/shop_items/profile_boarder.png', 100, 1, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(3, 'Golden Badge', 'badge', 'Shiny golden badge to show off achievements.', 'assets/images/shop_items/badge.png', 200, 2, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(4, 'Voucher: 10% Off', 'voucher', 'Get 10% off on selected services.', 'assets/images/shop_items/voucher.png', 150, 2, 'SUMMER10', 'percent', 10.00, '2025-12-31 23:59:59', NULL, NULL, 1),
+(5, 'Red Border', 'border', 'Fiery red border for standout profiles.', 'assets/images/shop_items/profile_boarder.png', 120, 1, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(6, 'Silver Badge', 'badge', 'Elegant silver badge for mid-tier users.', 'assets/images/shop_items/badge.png', 180, 1, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(7, 'Voucher: Free Session', 'voucher', 'Redeem 1 free tutor session.', 'assets/images/vouchers/voucher.png', 300, 5, 'FREES1', 'fixed', 300.00, '2025-12-31 23:59:59', NULL, NULL, 1),
+(8, 'Green Border', 'border', 'Fresh green border to refresh your profile.', 'assets/images/shop_items/profile_boarder.png', 110, 5, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(9, 'Bronze Badge', 'badge', 'Starter badge for new users.', 'assets/images/shop_items/badge.png', 80, 5, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(10, 'Voucher: 1 Extra Spin', 'voucher', 'Grants one extra spin in games.', 'assets/images/vouchers/voucher.png', 90, 5, 'VCHR0010', 'percent', 10.00, '2025-12-31 23:59:59', NULL, NULL, 1),
+(11, 'Black Border', 'border', 'Dark and cool black profile border.', 'assets/images/shop_items/profile_boarder.png', 140, 2, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(12, 'Platinum Badge', 'badge', 'Premium badge for elite members.', 'assets/images/shop_items/badge.png', 250, 6, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(13, 'Voucher: Skip Queue', 'voucher', 'Skip verification request queue.', 'assets/images/vouchers/voucher.png', 170, 1, 'VCHR0013', 'percent', 10.00, '2025-12-31 23:59:59', NULL, NULL, 1),
+(14, 'Animated Flame Border', 'border', 'Animated flames around your profile.', 'assets/images/shop_items/profile_boarder.png', 300, 2, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(15, 'Badge of Honor', 'badge', 'Awarded to top-performing users.', 'assets/images/shop_items/badge.png', 220, 4, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(16, 'Voucher: Double Points', 'voucher', 'Earn double points in activities.', 'assets/images/vouchers/voucher.png', 190, 1, 'VCHR0016', 'percent', 10.00, '2025-12-31 23:59:59', NULL, NULL, 1),
+(17, 'Rainbow Border', 'border', 'A colorful border for your flair.', 'assets/images/shop_items/profile_boarder.png', 200, 3, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(18, 'Mystery Badge', 'badge', '', 'assets/images/shop_items/badge.png', 210, 0, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(19, 'Voucher: Random Reward', 'voucher', 'Get a random in-app item.', 'assets/images/vouchers/voucher.png', 160, 0, 'VCHR0019', 'percent', 10.00, '2025-12-31 23:59:59', NULL, NULL, 1),
+(20, 'Glitch Border', 'border', 'Glitch-style border effect.', 'assets/images/shop_items/profile_boarder.png', 130, 0, NULL, NULL, NULL, NULL, NULL, NULL, 1),
+(21, 'Voucher: Free Customization', 'voucher', 'Free avatar or theme customization.', 'assets/images/vouchers/voucher.png', 230, 0, 'VCHR0021', 'percent', 10.00, '2025-12-31 23:59:59', NULL, NULL, 1);
 
 -- --------------------------------------------------------
 
@@ -756,22 +813,23 @@ CREATE TABLE `users` (
   `profile_pic_url` text DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
   `current_border` int(11) DEFAULT NULL,
-  `current_badge` int(11) DEFAULT NULL
+  `current_badge` int(11) DEFAULT NULL,
+  `college` varchar(100) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`user_id`, `student_id_no`, `username`, `email`, `PASSWORD`, `full_name`, `role`, `STATUS`, `is_verified`, `apply_as_tutor`, `course`, `year_level`, `profile_pic_url`, `created_at`, `current_border`, `current_badge`) VALUES
-(2, '202300001', 'carl', 'johndoe@example.com', '$2b$10$WIFgv9Qqkd8cs89nzjL/6eSNOIbYXNnVWCtyhMc5CYmmqU3XHRtoy', 'John Doe', 'student', 'active', 1, 'n', 'BSIT', 3, 'assets/images/profile_icons/2.png', '2025-07-01 10:00:00', 2, 3),
-(3, '202300002', 'baboy', 'janedoe@example.com', '$2b$10$nemoJfTmAe4V4O.UtMutvOCT1U8uiLR5.PDEGdKd7vDEFutRH9UwW', 'Jane Doe', 'student', 'active', 1, 'n', 'BSCS', 4, 'assets/images/profile_icons/3.jpg', '2025-07-02 11:30:00', 1, 3),
-(4, '202300003', 'admin', 'admin@example.com', '@a121212', 'Admin User', 'tutor', 'active', 1, 'r', 'BSED', 0, 'assets/images/profile_icons/5.jpg', '2025-07-03 09:15:00', 0, 0),
-(5, '202300004', 'haha', 'haha@example.com', '11111@a', 'haha hahahaha', 'tutor', 'inactive', 2, 'n', 'BSBA', 3, 'assets/images/profile_icons/4.jpg', '2025-07-04 08:45:00', 4, 7),
-(6, '202300005', 'jorge', 'jorge@gmail.com', '$2b$10$WIFgv9Qqkd8cs89nzjL/6eSNOIbYXNnVWCtyhMc5CYmmqU3XHRtoy', 'jorge mirano', 'tutor', 'active', 1, 'n', 'asddfasd', 3, 'assets/images/profile_icons/6.jpg', NULL, 1, 5),
-(7, '20230007', 'maria', 'maria@gmail.com', '@a123123', 'Maria Santos', 'tutor', 'active', 1, 'n', 'BSIS', 3, 'assets/images/profile_icons/6.jpg', NULL, 1, 1),
-(8, '12332111', '', 'admin2@gmail.com', '123123@a', 'admin', 'admin', 'active', 1, 'n', NULL, NULL, NULL, NULL, NULL, NULL),
-(15, '202400006', 'liza', NULL, '$2b$10$pcu66UCz.cU4hVokcXvpSuBe3nD9WW9vp8lv5VCbSoBINxKFMeU26', 'Liza Moreno', 'student', '', 1, 'n', NULL, NULL, NULL, '2025-08-20 14:49:13', NULL, NULL);
+INSERT INTO `users` (`user_id`, `student_id_no`, `username`, `email`, `PASSWORD`, `full_name`, `role`, `STATUS`, `is_verified`, `apply_as_tutor`, `course`, `year_level`, `profile_pic_url`, `created_at`, `current_border`, `current_badge`, `college`) VALUES
+(2, '202300001', 'carl', 'johndoe@example.com', '$2b$10$WIFgv9Qqkd8cs89nzjL/6eSNOIbYXNnVWCtyhMc5CYmmqU3XHRtoy', 'John Doe', 'student', 'active', 1, 'n', 'BSIT', 3, 'assets/images/profile_icons/2.png', '2025-07-01 10:00:00', 2, 3, 'CCS'),
+(3, '202300002', 'baboy', 'janedoe@example.com', '$2b$10$nemoJfTmAe4V4O.UtMutvOCT1U8uiLR5.PDEGdKd7vDEFutRH9UwW', 'Jane Doe', 'student', 'active', 1, 'n', 'BSCS', 4, 'assets/images/profile_icons/3.jpg', '2025-07-02 11:30:00', 1, 3, 'CCS'),
+(4, '202300003', 'admin', 'admin@example.com', '@a121212', 'Admin User', 'tutor', 'active', 1, 'r', 'BSED', 0, 'assets/images/profile_icons/5.jpg', '2025-07-03 09:15:00', 0, 0, 'CCS'),
+(5, '202300004', 'haha', 'haha@example.com', '11111@a', 'haha hahahaha', 'tutor', 'inactive', 2, 'n', 'BSBA', 3, 'assets/images/profile_icons/4.jpg', '2025-07-04 08:45:00', 4, 7, 'CCS'),
+(6, '202300005', 'jorge', 'jorge@gmail.com', '$2b$10$WIFgv9Qqkd8cs89nzjL/6eSNOIbYXNnVWCtyhMc5CYmmqU3XHRtoy', 'jorge mirano', 'tutor', 'active', 1, 'n', 'asddfasd', 3, 'assets/images/profile_icons/6.jpg', NULL, 1, 5, 'CCS'),
+(7, '20230007', 'maria', 'maria@gmail.com', '@a123123', 'Maria Santos', 'tutor', 'active', 1, 'n', 'BSIS', 3, 'assets/images/profile_icons/6.jpg', NULL, 1, 1, 'CCS'),
+(8, '12332111', '', 'admin2@gmail.com', '123123@a', 'admin', 'admin', 'active', 1, 'n', NULL, NULL, NULL, NULL, NULL, NULL, 'CCS'),
+(15, '202400006', 'liza', NULL, '$2b$10$pcu66UCz.cU4hVokcXvpSuBe3nD9WW9vp8lv5VCbSoBINxKFMeU26', 'Liza Moreno', 'student', '', 1, 'n', NULL, NULL, NULL, '2025-08-20 14:49:13', NULL, NULL, 'CCS');
 
 -- --------------------------------------------------------
 
@@ -786,30 +844,31 @@ CREATE TABLE `user_inventory` (
   `owned_at` datetime DEFAULT NULL,
   `is_active` tinyint(1) DEFAULT NULL,
   `on_use` enum('0','1') NOT NULL DEFAULT '0',
-  `category` enum('border','badge','voucher') NOT NULL
+  `category` enum('border','badge','voucher') NOT NULL,
+  `used_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `user_inventory`
 --
 
-INSERT INTO `user_inventory` (`inventory_id`, `user_id`, `item_id`, `owned_at`, `is_active`, `on_use`, `category`) VALUES
-(1, 2, 6, '2025-08-13 19:26:57', 1, '1', 'badge'),
-(2, 2, 5, '2025-08-13 19:27:19', 1, '1', 'border'),
-(3, 2, 19, '2025-08-13 19:49:45', 1, '0', 'voucher'),
-(4, 2, 4, '2025-08-13 19:49:45', 1, '0', 'voucher'),
-(6, 2, 21, '2025-08-13 20:34:15', 1, '0', 'voucher'),
-(7, 2, 3, '2025-08-13 20:34:17', 1, '0', 'badge'),
-(8, 2, 20, '2025-08-13 21:14:50', 1, '0', 'border'),
-(9, 3, 2, '2025-08-13 21:24:50', 1, '1', 'border'),
-(10, 3, 11, '2025-08-13 21:25:00', 1, '0', 'border'),
-(11, 3, 3, '2025-08-13 21:25:01', 1, '1', 'badge'),
-(12, 3, 18, '2025-08-13 21:25:05', 1, '0', 'badge'),
-(13, 3, 18, '2025-08-13 21:25:06', 1, '0', 'badge'),
-(14, 3, 4, '2025-08-13 21:25:09', 1, '0', 'voucher'),
-(15, 3, 13, '2025-08-22 00:27:50', 1, '0', 'voucher'),
-(16, 3, 19, '2025-08-22 00:27:55', 1, '0', 'voucher'),
-(17, 2, 2, '2025-08-22 14:27:03', 1, '0', 'border');
+INSERT INTO `user_inventory` (`inventory_id`, `user_id`, `item_id`, `owned_at`, `is_active`, `on_use`, `category`, `used_at`) VALUES
+(1, 2, 6, '2025-08-13 19:26:57', 1, '1', 'badge', NULL),
+(2, 2, 5, '2025-08-13 19:27:19', 1, '1', 'border', NULL),
+(3, 2, 19, '2025-08-13 19:49:45', 1, '1', 'voucher', NULL),
+(4, 2, 4, '2025-08-13 19:49:45', 1, '1', 'voucher', '2025-09-03 21:52:06'),
+(6, 2, 21, '2025-08-13 20:34:15', 1, '1', 'voucher', '2025-09-03 21:54:18'),
+(7, 2, 3, '2025-08-13 20:34:17', 1, '0', 'badge', NULL),
+(8, 2, 20, '2025-08-13 21:14:50', 1, '0', 'border', NULL),
+(9, 3, 2, '2025-08-13 21:24:50', 1, '1', 'border', NULL),
+(10, 3, 11, '2025-08-13 21:25:00', 1, '0', 'border', NULL),
+(11, 3, 3, '2025-08-13 21:25:01', 1, '1', 'badge', NULL),
+(12, 3, 18, '2025-08-13 21:25:05', 1, '0', 'badge', NULL),
+(13, 3, 18, '2025-08-13 21:25:06', 1, '0', 'badge', NULL),
+(14, 3, 4, '2025-08-13 21:25:09', 1, '0', 'voucher', NULL),
+(15, 3, 13, '2025-08-22 00:27:50', 1, '0', 'voucher', NULL),
+(16, 3, 19, '2025-08-22 00:27:55', 1, '0', 'voucher', NULL),
+(17, 2, 2, '2025-08-22 14:27:03', 1, '0', 'border', NULL);
 
 -- --------------------------------------------------------
 
@@ -836,7 +895,10 @@ CREATE TABLE `voucher_usage` (
   `user_id` int(11) DEFAULT NULL,
   `item_id` int(11) DEFAULT NULL,
   `session_id` int(11) DEFAULT NULL,
-  `applied_at` datetime DEFAULT NULL
+  `applied_at` datetime DEFAULT NULL,
+  `booking_id` int(11) DEFAULT NULL,
+  `applied_amount` decimal(10,2) DEFAULT NULL,
+  `discount_type` enum('percent','fixed') DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -871,7 +933,12 @@ ALTER TABLE `available_times`
 ALTER TABLE `bookings`
   ADD PRIMARY KEY (`id`),
   ADD KEY `available_time_id` (`available_time_id`),
-  ADD KEY `user_id` (`user_id`);
+  ADD KEY `user_id` (`user_id`),
+  ADD KEY `idx_bookings_user` (`user_id`),
+  ADD KEY `idx_bookings_session` (`session_id`),
+  ADD KEY `idx_bookings_tutor` (`tutor_id`),
+  ADD KEY `idx_bookings_voucher_inventory_id` (`voucher_inventory_id`),
+  ADD KEY `idx_bookings_voucher_item_id` (`voucher_item_id`);
 
 --
 -- Indexes for table `categories`
@@ -916,6 +983,15 @@ ALTER TABLE `featured_tutors`
 --
 ALTER TABLE `feedback`
   ADD PRIMARY KEY (`id`);
+
+--
+-- Indexes for table `feedback_helpful`
+--
+ALTER TABLE `feedback_helpful`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uq_feedback_user` (`feedback_id`,`user_id`),
+  ADD KEY `idx_feedback_id` (`feedback_id`),
+  ADD KEY `idx_user_id` (`user_id`);
 
 --
 -- Indexes for table `files`
@@ -1082,7 +1158,10 @@ ALTER TABLE `voucher_usage`
   ADD PRIMARY KEY (`usage_id`),
   ADD KEY `user_id` (`user_id`),
   ADD KEY `item_id` (`item_id`),
-  ADD KEY `session_id` (`session_id`);
+  ADD KEY `session_id` (`session_id`),
+  ADD KEY `idx_voucher_usage_booking` (`booking_id`),
+  ADD KEY `idx_voucher_usage_item` (`item_id`),
+  ADD KEY `idx_voucher_usage_user` (`user_id`);
 
 --
 -- AUTO_INCREMENT for dumped tables
@@ -1110,7 +1189,7 @@ ALTER TABLE `available_times`
 -- AUTO_INCREMENT for table `bookings`
 --
 ALTER TABLE `bookings`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
 
 --
 -- AUTO_INCREMENT for table `categories`
@@ -1122,13 +1201,13 @@ ALTER TABLE `categories`
 -- AUTO_INCREMENT for table `conversations`
 --
 ALTER TABLE `conversations`
-  MODIFY `conversation_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `conversation_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT for table `conversation_participants`
 --
 ALTER TABLE `conversation_participants`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT for table `enrolled_students`
@@ -1146,7 +1225,13 @@ ALTER TABLE `featured_tutors`
 -- AUTO_INCREMENT for table `feedback`
 --
 ALTER TABLE `feedback`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+
+--
+-- AUTO_INCREMENT for table `feedback_helpful`
+--
+ALTER TABLE `feedback_helpful`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT for table `files`
@@ -1158,7 +1243,7 @@ ALTER TABLE `files`
 -- AUTO_INCREMENT for table `messages`
 --
 ALTER TABLE `messages`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=59;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=60;
 
 --
 -- AUTO_INCREMENT for table `notifications`
@@ -1260,7 +1345,7 @@ ALTER TABLE `verification_requests`
 -- AUTO_INCREMENT for table `voucher_usage`
 --
 ALTER TABLE `voucher_usage`
-  MODIFY `usage_id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `usage_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- Constraints for dumped tables
@@ -1283,7 +1368,10 @@ ALTER TABLE `available_times`
 --
 ALTER TABLE `bookings`
   ADD CONSTRAINT `bookings_ibfk_1` FOREIGN KEY (`available_time_id`) REFERENCES `available_times` (`id`),
-  ADD CONSTRAINT `bookings_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`student_id_no`);
+  ADD CONSTRAINT `bookings_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`student_id_no`),
+  ADD CONSTRAINT `fk_bookings_voucher_inv_v1` FOREIGN KEY (`voucher_inventory_id`) REFERENCES `user_inventory` (`inventory_id`),
+  ADD CONSTRAINT `fk_bookings_voucher_inventory` FOREIGN KEY (`voucher_inventory_id`) REFERENCES `user_inventory` (`inventory_id`),
+  ADD CONSTRAINT `fk_bookings_voucher_item` FOREIGN KEY (`voucher_item_id`) REFERENCES `shop_items` (`item_id`);
 
 --
 -- Constraints for table `featured_tutors`
@@ -1291,6 +1379,13 @@ ALTER TABLE `bookings`
 ALTER TABLE `featured_tutors`
   ADD CONSTRAINT `fk_ft_cat` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_ft_tutor` FOREIGN KEY (`tutor_id`) REFERENCES `tutors` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `feedback_helpful`
+--
+ALTER TABLE `feedback_helpful`
+  ADD CONSTRAINT `fk_feedback_helpful_feedback` FOREIGN KEY (`feedback_id`) REFERENCES `feedback` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_feedback_helpful_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Constraints for table `files`
@@ -1372,6 +1467,8 @@ ALTER TABLE `verification_requests`
 -- Constraints for table `voucher_usage`
 --
 ALTER TABLE `voucher_usage`
+  ADD CONSTRAINT `fk_voucher_usage_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`),
+  ADD CONSTRAINT `fk_voucher_usage_item` FOREIGN KEY (`item_id`) REFERENCES `shop_items` (`item_id`),
   ADD CONSTRAINT `voucher_usage_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
   ADD CONSTRAINT `voucher_usage_ibfk_2` FOREIGN KEY (`item_id`) REFERENCES `shop_items` (`item_id`),
   ADD CONSTRAINT `voucher_usage_ibfk_3` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`session_id`);

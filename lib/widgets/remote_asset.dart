@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 
 /// RemoteAsset widget: if [src] starts with 'assets/' it will request the image
 /// from the backend at [backendBase]/<src>. Otherwise behavior falls back to
@@ -21,6 +22,18 @@ class RemoteAsset extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Handle local file URIs or absolute paths
+    if (src.startsWith('file://')) {
+      try {
+        final path = Uri.parse(src).toFilePath();
+        return Image.file(File(path), width: width, height: height, fit: fit);
+      } catch (_) {}
+    }
+    try {
+      if (Platform.isWindows && (src.contains(':\\') || src.startsWith('C:'))) {
+        return Image.file(File(src), width: width, height: height, fit: fit);
+      }
+    } catch (_) {}
     if (src.startsWith('http://') || src.startsWith('https://')) {
       return Image.network(
         src,
@@ -43,14 +56,25 @@ class RemoteAsset extends StatelessWidget {
       // Build backend URL for the asset
       final url =
           backendBase.endsWith('/') ? backendBase + src : '$backendBase/$src';
+      // Debug log to assist runtime troubleshooting
+      try {
+        // ignore: avoid_print
+        print('RemoteAsset: requesting $url (src=$src)');
+      } catch (_) {}
       return Image.network(
         url,
         width: width,
         height: height,
         fit: fit,
-        errorBuilder:
-            (_, __, ___) =>
-                Image.asset(src, width: width, height: height, fit: fit),
+        errorBuilder: (_, __, ___) {
+          try {
+            // ignore: avoid_print
+            print(
+              'RemoteAsset: failed to load $url, falling back to packaged asset $src',
+            );
+          } catch (_) {}
+          return Image.asset(src, width: width, height: height, fit: fit);
+        },
       );
     }
 

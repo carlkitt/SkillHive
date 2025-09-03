@@ -7,9 +7,16 @@ import 'package:skillhive/api/fetch_tutor_and_feedback.dart';
 import '../cart/book_session_sheet.dart';
 import 'package:skillhive/screens/tutor/screen_reviews.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+// platform checks handled in shared helper
+import 'package:skillhive/utils/image_helper.dart';
 import 'package:skillhive/screens/messenger/_messenger_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:skillhive/providers/cart_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'package:skillhive/services/booking_service.dart';
 
 class TutorSessionScreen extends StatefulWidget {
   final String sessionId;
@@ -186,12 +193,9 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: Colors.grey[300],
-                  backgroundImage:
-                      (feedback.profileUrl.isNotEmpty)
-                          ? NetworkImage(feedback.profileUrl)
-                          : null,
+                  backgroundImage: profileImageProvider(feedback.profileUrl),
                   child:
-                      (feedback.profileUrl.isEmpty)
+                      profileImageProvider(feedback.profileUrl) == null
                           ? const Icon(
                             Icons.person,
                             color: Colors.black54,
@@ -243,21 +247,35 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
               ],
             ),
           ),
-          // Helpful at the right top corner
+          // Helpful at the right top corner (interactive)
           Positioned(
             top: 8,
             right: 12,
             child: Row(
               children: [
-                const Icon(
-                  Icons.thumb_up_alt_outlined,
-                  size: 16,
-                  color: Colors.black54,
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  'Helpful(${feedback.helpfulCount})',
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                GestureDetector(
+                  onTap: () => _toggleHelpful(feedback),
+                  child: Row(
+                    children: [
+                      Icon(
+                        feedback.isHelpful
+                            ? Icons.thumb_up_alt
+                            : Icons.thumb_up_alt_outlined,
+                        size: 16,
+                        color:
+                            feedback.isHelpful ? Colors.blue : Colors.black54,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Helpful(${feedback.helpfulCount})',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color:
+                              feedback.isHelpful ? Colors.blue : Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -267,32 +285,80 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
     );
   }
 
-  // Helper to return the correct ImageProvider for a profile value
-  ImageProvider<Object>? _profileImageProvider(String? s) {
-    if (s == null) return null;
-    final v = s.toString();
-    if (v.isEmpty || v == 'NULL') return null;
-    // If it references a bundled asset path, serve it from the backend instead
-    final assetIndex = v.indexOf('assets/');
-    if (assetIndex != -1) {
+  // Toggle helpful for the current user on a feedback item.
+  Future<void> _toggleHelpful(FeedbackModel feedback) async {
+    // Optimistic UI update: toggle local state first and persist locally, then call server
+    final prefs = await SharedPreferences.getInstance();
+    final String? token = prefs.getString('jwt_token');
+    if (token == null) return; // require login
+
+    // Save old state to allow rollback
+    final oldIsHelpful = feedback.isHelpful;
+    final oldCount = feedback.helpfulCount;
+
+    // Apply optimistic change
+    setState(() {
+      feedback.isHelpful = !feedback.isHelpful;
+      feedback.helpfulCount =
+          feedback.isHelpful
+              ? feedback.helpfulCount + 1
+              : (feedback.helpfulCount > 0 ? feedback.helpfulCount - 1 : 0);
+    });
+
+    // Persist override locally so UI stays blue across restarts
+    if (feedback.id.isNotEmpty) {
+      final key = 'helpful_${feedback.id}';
+      await prefs.setString(key, feedback.isHelpful ? '1' : '0');
+    }
+
+    try {
       final base = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
-      final sep = base.endsWith('/') ? '' : '/';
-      return NetworkImage('$base$sep${v.substring(assetIndex)}');
+      final url = Uri.parse('$base/api/feedback/${feedback.id}/helpful');
+      final headers = {'Content-Type': 'application/json'};
+      headers['Authorization'] = 'Bearer $token';
+      final resp = await http.post(url, headers: headers);
+      if (resp.statusCode == 200) {
+        final data = json.decode(resp.body) as Map<String, dynamic>;
+        setState(() {
+          feedback.helpfulCount =
+              int.tryParse(data['helpfulCount'].toString()) ??
+              feedback.helpfulCount;
+          feedback.isHelpful =
+              data['isHelpful'] == true || data['isHelpful'] == 'true';
+        });
+        // Persist authoritative state
+        if (feedback.id.isNotEmpty) {
+          final key = 'helpful_${feedback.id}';
+          await prefs.setString(key, feedback.isHelpful ? '1' : '0');
+        }
+      } else {
+        // rollback
+        setState(() {
+          feedback.isHelpful = oldIsHelpful;
+          feedback.helpfulCount = oldCount;
+        });
+        if (feedback.id.isNotEmpty) {
+          final key = 'helpful_${feedback.id}';
+          await prefs.setString(key, oldIsHelpful ? '1' : '0');
+        }
+        print('Toggle helpful failed: ${resp.statusCode} ${resp.body}');
+      }
+    } catch (e, st) {
+      // rollback on error
+      setState(() {
+        feedback.isHelpful = oldIsHelpful;
+        feedback.helpfulCount = oldCount;
+      });
+      if (feedback.id.isNotEmpty) {
+        final key = 'helpful_${feedback.id}';
+        await prefs.setString(key, oldIsHelpful ? '1' : '0');
+      }
+      print('Error toggling helpful: $e');
+      print(st);
     }
-    if (v.startsWith('http://') || v.startsWith('https://')) {
-      return NetworkImage(v);
-    }
-    if (v.startsWith('/')) {
-      final base = dotenv.env['API_BASE_URL'] ?? '';
-      final trimmedBase =
-          base.endsWith('/') ? base.substring(0, base.length - 1) : base;
-      return NetworkImage('$trimmedBase$v');
-    }
-    // treat as filename stored on server
-    final base = dotenv.env['API_BASE_URL'] ?? '';
-    final sep = base.endsWith('/') ? '' : '/';
-    return NetworkImage('$base$sep$v');
   }
+
+  // image provider moved to shared helper: lib/utils/image_helper.dart
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +376,7 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
         final reviewsTitle = widget.reviewsTitle;
         // Debug: log tutor profile url and what provider will be used
         try {
-          final prov = _profileImageProvider(tutor.profileUrl);
+          final prov = profileImageProvider(tutor.profileUrl);
           print(
             'TUTOR_PROFILE_DEBUG: profileUrl="${tutor.profileUrl}" provider=${prov?.runtimeType ?? 'null'}',
           );
@@ -438,7 +504,27 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                             ),
                             const Spacer(),
                             GestureDetector(
-                              onTap: () {},
+                              onTap: () {
+                                final tutorSessionReviews =
+                                    feedbacks
+                                        .where(
+                                          (f) =>
+                                              f.tutorId == tutor.id &&
+                                              f.sessionId == sessionInfo.id,
+                                        )
+                                        .toList();
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder:
+                                        (context) => ScreenReviews(
+                                          reviews: tutorSessionReviews,
+                                          sessionTitles: {
+                                            sessionInfo.id: sessionInfo.title,
+                                          },
+                                        ),
+                                  ),
+                                );
+                              },
                               child: Row(
                                 children: const [
                                   Text(
@@ -499,6 +585,9 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                                       builder:
                                           (context) => ScreenReviews(
                                             reviews: tutorSessionReviews,
+                                            sessionTitles: {
+                                              sessionInfo.id: sessionInfo.title,
+                                            },
                                           ),
                                     ),
                                   );
@@ -539,11 +628,11 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                                       child: CircleAvatar(
                                         radius: 28,
                                         backgroundColor: Colors.grey,
-                                        backgroundImage: _profileImageProvider(
+                                        backgroundImage: profileImageProvider(
                                           tutor.profileUrl,
                                         ),
                                         child:
-                                            _profileImageProvider(
+                                            profileImageProvider(
                                                       tutor.profileUrl,
                                                     ) ==
                                                     null
@@ -738,26 +827,20 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                       children: [
                         Stack(
                           children: [
-                            const Icon(
-                              Icons.bug_report,
-                              color: Colors.green,
-                              size: 26,
-                            ),
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.yellow[700],
-                                  shape: BoxShape.circle,
-                                ),
-                                padding: const EdgeInsets.all(2),
-                                child: const Icon(
-                                  Icons.message,
-                                  size: 12,
+                            Builder(
+                              builder: (context) {
+                                final base =
+                                    dotenv.env['API_BASE_URL'] ??
+                                    'http://localhost:3000';
+                                final sep = base.endsWith('/') ? '' : '/';
+                                return ImageIcon(
+                                  NetworkImage(
+                                    '$base${sep}assets/images/session_icons/start_the_buzz.png',
+                                  ),
                                   color: Colors.black,
-                                ),
-                              ),
+                                  size: 26,
+                                );
+                              },
                             ),
                           ],
                         ),
@@ -789,6 +872,9 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                                 ? tutor.profileUrl
                                 : null,
                       };
+                      debugPrint(
+                        'SHOW BOOK SHEET: sessionPayload=$sessionPayload',
+                      );
                       await showBookSessionSheet(
                         context,
                         sessionPayload,
@@ -796,7 +882,7 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                         // Do not show voucher dropdown for quick 'Catch' bookings
                         allowVoucher: false,
                         onConfirm: (booking) async {
-                          // booking contains {'session': sessionPayload, 'slot': {id, day, time, sessionId}}
+                          debugPrint('BOOKING onConfirm called with: $booking');
                           final provider = Provider.of<CartProvider>(
                             context,
                             listen: false,
@@ -812,6 +898,63 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                                 slot['sessionId'] ??
                                 sessionMap['sessionId'];
                           }
+
+                          // immediate booking attempt if available_time id exists
+                          dynamic idCandidate;
+                          try {
+                            idCandidate =
+                                slot != null
+                                    ? (slot['id'] ??
+                                        slot['available_time_id'] ??
+                                        slot['availableTimeId'])
+                                    : null;
+                          } catch (_) {
+                            idCandidate = null;
+                          }
+                          final availableId =
+                              idCandidate != null
+                                  ? int.tryParse(idCandidate.toString())
+                                  : null;
+                          if (availableId != null) {
+                            try {
+                              final voucherInv =
+                                  booking['voucher_inventory_id'] ??
+                                  booking['voucherInventoryId'] ??
+                                  booking['voucher_id'];
+                              debugPrint(
+                                'BOOKING: attempting immediate book available_time_id=$availableId voucherInv=$voucherInv',
+                              );
+                              final resp =
+                                  await BookingService.bookAvailableTime(
+                                    availableId,
+                                    voucherInventoryId:
+                                        voucherInv != null
+                                            ? int.tryParse(
+                                              voucherInv.toString(),
+                                            )
+                                            : null,
+                                  );
+                              debugPrint('BOOKING: server response=$resp');
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Booking successful'),
+                                ),
+                              );
+                              return;
+                            } catch (e) {
+                              debugPrint(
+                                'BOOKING: immediate booking failed: $e — falling back to add-to-cart',
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Booking failed: ${e.toString()} — item added to cart',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+
                           await provider.add(sessionMap);
                           Navigator.pushNamed(context, '/hivecart');
                         },
@@ -823,26 +966,20 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                         Stack(
                           alignment: Alignment.center,
                           children: [
-                            const Icon(
-                              Icons.shopping_cart,
-                              color: Colors.green,
-                              size: 26,
-                            ),
-                            Positioned(
-                              right: 2,
-                              top: 2,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.yellow[700],
-                                  shape: BoxShape.circle,
-                                ),
-                                padding: const EdgeInsets.all(2),
-                                child: const Icon(
-                                  Icons.hive,
-                                  size: 12,
+                            Builder(
+                              builder: (context) {
+                                final base =
+                                    dotenv.env['API_BASE_URL'] ??
+                                    'http://localhost:3000';
+                                final sep = base.endsWith('/') ? '' : '/';
+                                return ImageIcon(
+                                  NetworkImage(
+                                    '$base${sep}assets/images/session_icons/catch_the_skill.png',
+                                  ),
                                   color: Colors.black,
-                                ),
-                              ),
+                                  size: 32,
+                                );
+                              },
                             ),
                           ],
                         ),

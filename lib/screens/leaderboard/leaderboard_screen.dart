@@ -252,112 +252,154 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           vertical: 12,
                           horizontal: 16,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            // Role Dropdown
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.07),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: DropdownButton<String>(
-                                value: selectedRole,
-                                items:
-                                    roles
-                                        .map(
-                                          (role) => DropdownMenuItem(
-                                            value: role,
-                                            child: Text(
-                                              role,
-                                              style: const TextStyle(
-                                                color: Colors.black,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                onChanged: (val) {
-                                  setState(() {
-                                    selectedRole = val!;
-                                    if (selectedRole == 'Student' &&
-                                        sortBy == 'rating') {
-                                      sortBy = 'sessions';
-                                    }
-                                  });
-                                  fetchLeaderboard();
-                                },
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                ),
-                                underline: Container(),
-                                borderRadius: BorderRadius.circular(8),
-                                dropdownColor: Colors.white,
-                              ),
-                            ),
-                            // Title
-                            Column(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            // Reserve a portion of the width for each dropdown and let
+                            // the title occupy remaining space. This prevents overflow
+                            // on narrow screens.
+                            final maxDropdownWidth =
+                                (constraints.maxWidth > 0)
+                                    ? (constraints.maxWidth * 0.22).clamp(
+                                      80.0,
+                                      160.0,
+                                    )
+                                    : 120.0;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Text(
-                                  middleLabel,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 20,
+                                // Role Dropdown (constrained)
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: maxDropdownWidth,
+                                    minWidth: 72,
+                                  ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withOpacity(0.07),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: DropdownButton<String>(
+                                      isExpanded: true,
+                                      value: selectedRole,
+                                      items:
+                                          roles
+                                              .map(
+                                                (role) => DropdownMenuItem(
+                                                  value: role,
+                                                  child: Text(
+                                                    role,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Colors.black,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                      onChanged: (val) {
+                                        setState(() {
+                                          selectedRole = val!;
+                                          if (selectedRole == 'Student' &&
+                                              sortBy == 'rating') {
+                                            sortBy = 'sessions';
+                                          }
+                                        });
+                                        fetchLeaderboard();
+                                      },
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black,
+                                      ),
+                                      underline: Container(),
+                                      borderRadius: BorderRadius.circular(8),
+                                      dropdownColor: Colors.white,
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  subLabel,
-                                  style: const TextStyle(fontSize: 14),
+
+                                // Title (flexible)
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        middleLabel,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 20,
+                                        ),
+                                      ),
+                                      Text(
+                                        subLabel,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                // College Dropdown (constrained)
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: maxDropdownWidth,
+                                    minWidth: 72,
+                                  ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withOpacity(0.07),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: DropdownButton<String>(
+                                      isExpanded: true,
+                                      value: selectedCollege,
+                                      items:
+                                          colleges
+                                              .map(
+                                                (college) => DropdownMenuItem(
+                                                  value: college,
+                                                  child: Text(
+                                                    college,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      color: Colors.black,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                      onChanged: (val) {
+                                        setState(() {
+                                          selectedCollege = val!;
+                                        });
+                                        fetchLeaderboard();
+                                      },
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black,
+                                      ),
+                                      underline: Container(),
+                                      borderRadius: BorderRadius.circular(8),
+                                      dropdownColor: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ],
-                            ),
-                            // College Dropdown
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.07),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: DropdownButton<String>(
-                                value: selectedCollege,
-                                items:
-                                    colleges
-                                        .map(
-                                          (college) => DropdownMenuItem(
-                                            value: college,
-                                            child: Text(
-                                              college,
-                                              style: const TextStyle(
-                                                color: Colors.black,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                onChanged: (val) {
-                                  setState(() {
-                                    selectedCollege = val!;
-                                  });
-                                  fetchLeaderboard();
-                                },
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                ),
-                                underline: Container(),
-                                borderRadius: BorderRadius.circular(8),
-                                dropdownColor: Colors.white,
-                              ),
-                            ),
-                          ],
+                            );
+                          },
                         ),
                       ),
                     ],

@@ -384,6 +384,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  // Button to open Tutor Profile Preview
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        // Use the preview route created in main.dart
+                        Navigator.pushNamed(context, '/tutor_profile_preview');
+                      },
+                      icon: const Icon(Icons.person_outline),
+                      label: const Text('View Tutor Profile'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   // --- End Payment Button Example ---
                   GestureDetector(
                     onTap: () {

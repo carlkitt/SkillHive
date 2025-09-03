@@ -13,6 +13,9 @@ import 'screens/home/main_screen.dart';
 import 'screens/cart/hivecart_screen.dart';
 import 'screens/messenger/_messenger_screen.dart';
 import 'screens/register/register_screen.dart';
+import 'screens/tutor_profile_screen.dart';
+import 'api/fetch_tutor_and_feedback.dart';
+import 'models/tutor.dart';
 
 import 'screens/payment/payment_screen.dart';
 import 'screens/shop/user_inventory_screen.dart';
@@ -30,53 +33,55 @@ Future<String?> getInitialRoute() async {
   return token != null ? '/main' : '/login';
 }
 
-void main() async {
-  // Ensure binding is initialized before any async/plugin calls
-  WidgetsFlutterBinding.ensureInitialized();
-
-  // Load dotenv safely (do not fail startup if .env missing)
-  try {
-    await dotenv.load(fileName: ".env");
-    print("Loaded .env file successfully.");
-  } catch (e) {
-    print("dotenv load error: $e");
-  }
-
-  // Make Flutter errors visible and render a friendly error widget instead of a black screen
-  FlutterError.onError = (details) {
-    FlutterError.dumpErrorToConsole(details);
-    print('FLUTTER ERROR: ' + details.exceptionAsString());
-    if (details.stack != null) print(details.stack);
-  };
-
-  ErrorWidget.builder = (FlutterErrorDetails details) {
-    return Material(
-      color: Colors.white,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Text(
-            'Unexpected UI error:\n${details.exception}',
-            style: const TextStyle(color: Colors.red),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
-    );
-  };
-
-  // Resolve the initial route after binding is ready
-  final initialRoute = await getInitialRoute() ?? '/login';
-
-  // init hive
-  try {
-    await Hive.initFlutter();
-  } catch (e) {
-    print('Hive init error: $e');
-  }
-
+void main() {
+  // Run the app inside a guarded zone and perform binding initialization
+  // inside that zone to avoid Flutter's "Zone mismatch" assertion.
   runZonedGuarded(
-    () {
+    () async {
+      // Ensure binding is initialized in the same zone as runApp
+      WidgetsFlutterBinding.ensureInitialized();
+
+      // Load dotenv safely (do not fail startup if .env missing)
+      try {
+        await dotenv.load(fileName: ".env");
+        print("Loaded .env file successfully.");
+      } catch (e) {
+        print("dotenv load error: $e");
+      }
+
+      // Make Flutter errors visible and render a friendly error widget instead of a black screen
+      FlutterError.onError = (details) {
+        FlutterError.dumpErrorToConsole(details);
+        print('FLUTTER ERROR: ' + details.exceptionAsString());
+        if (details.stack != null) print(details.stack);
+      };
+
+      ErrorWidget.builder = (FlutterErrorDetails details) {
+        return Material(
+          color: Colors.white,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                'Unexpected UI error:\n${details.exception}',
+                style: const TextStyle(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        );
+      };
+
+      // Resolve the initial route after binding is ready
+      final initialRoute = await getInitialRoute() ?? '/login';
+
+      // init hive
+      try {
+        await Hive.initFlutter();
+      } catch (e) {
+        print('Hive init error: $e');
+      }
+
       runApp(
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => CartProvider())],
@@ -138,6 +143,38 @@ class SkillHiveApp extends StatelessWidget {
         '/register': (context) => const RegisterScreen(),
         '/payment': (context) => PaymentScreen(), // <-- Add this route
         '/user_inventory': (context) => const UserInventoryScreen(),
+        // Preview route for the new Tutor profile screen
+        '/tutor_profile_preview': (context) {
+          // Show a preview that fetches a real tutor from the backend when possible.
+          final previewId = dotenv.env['PREVIEW_TUTOR_ID'] ?? '1';
+          return FutureBuilder<List<Tutor>>(
+            future: fetchTutorInfo(previewId),
+            builder: (ctx, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snap.hasData && snap.data!.isNotEmpty) {
+                return TutorProfileScreen(tutor: snap.data!.first);
+              }
+              // Fallback to a small local sample if API call fails
+              return TutorProfileScreen(
+                tutor: Tutor(
+                  id: previewId,
+                  profileUrl: '',
+                  status: 'Top',
+                  fullname: 'Carl Ariel Igong-igong',
+                  course: 'Java Fundamentals',
+                  totalRating: 4.8,
+                  totalSessions: 12,
+                  chatResponse: '0',
+                  availableDays: ['Mon', 'Wed', 'Fri'],
+                ),
+              );
+            },
+          );
+        },
       },
     );
   }

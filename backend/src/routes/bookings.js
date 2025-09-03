@@ -5,6 +5,28 @@ const JWT_SECRET = require('../config/secret');
 
 const router = express.Router();
 
+// GET /bookings/:id -> return booking row
+router.get('/:id', async (req, res) => {
+  const id = req.params.id;
+  if (!id) return res.status(400).json({ error: 'id required' });
+  try {
+    const conn = await pool.getConnection();
+    try {
+      const [rows] = await conn.query('SELECT * FROM bookings WHERE id = ? LIMIT 1', [id]);
+      conn.release();
+      if (!rows || rows.length === 0) return res.status(404).json({ error: 'Not found' });
+      return res.json({ booking: rows[0] });
+    } catch (err) {
+      conn.release();
+      console.error('Error fetching booking', err);
+      return res.status(500).json({ error: 'Server error' });
+    }
+  } catch (err) {
+    console.error('Booking GET route error', err);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // POST /bookings
 // Body: { available_time_id: int, session_id?: int }
 router.post('/', async (req, res) => {
@@ -19,8 +41,21 @@ router.post('/', async (req, res) => {
   }
 
   const userId = payload.userId;
-  const { available_time_id } = req.body || {};
+  const { available_time_id, voucher_code, voucher_item_id, voucher_inventory_id } = req.body || {};
   if (!available_time_id) return res.status(400).json({ error: 'available_time_id required' });
+
+  // Log a lightweight booking attempt entry to help debugging pre-transaction failures
+  try {
+    const fs = require('fs');
+    const p = require('path');
+    const logDir = p.join(__dirname, '..', 'logs');
+    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+    const logFile = p.join(logDir, 'bookings_error.log');
+    const attempt = `${new Date().toISOString()} ATTEMPT userId=${userId} available_time_id=${available_time_id} voucher=${voucher_code || voucher_item_id || '<none>'}\n`;
+    fs.appendFileSync(logFile, attempt);
+  } catch (e) {
+    console.error('Failed to write booking attempt log', e && e.message ? e.message : e);
+  }
 
   try {
     // Start transaction using mysql2 pool
@@ -28,27 +63,336 @@ router.post('/', async (req, res) => {
     try {
       await conn.beginTransaction();
 
-      // Insert booking
-      const insertSql = 'INSERT INTO bookings (available_time_id, user_id, status, booked_at) VALUES (?, ?, ?, NOW())';
-      const [ins] = await conn.query(insertSql, [available_time_id, userId.toString(), 'booked']);
+      // Resolve session_id from the available_time and the tutor_id from the session
+      const [atRows] = await conn.query('SELECT session_id FROM available_times WHERE id = ?', [available_time_id]);
+      if (!atRows || atRows.length === 0) {
+        await conn.rollback();
+        conn.release();
+        return res.status(400).json({ error: 'Invalid available_time_id' });
+      }
+      const sessionId = atRows[0].session_id;
+
+      // Try to resolve tutor_id and session price from sessions table (best-effort)
+      let tutorId = null;
+      let sessionPrice = 0.0;
+      if (sessionId) {
+        const [sRows] = await conn.query('SELECT tutor_id, price FROM sessions WHERE session_id = ? LIMIT 1', [sessionId]);
+        if (sRows && sRows.length > 0) {
+          tutorId = sRows[0].tutor_id;
+          sessionPrice = parseFloat(sRows[0].price || 0);
+        }
+      }
+
+      // Resolve DB user identifier used by bookings table (bookings.user_id references users.student_id_no)
+      const [userRows] = await conn.query('SELECT student_id_no FROM users WHERE user_id = ? LIMIT 1', [userId]);
+      if (!userRows || userRows.length === 0 || !userRows[0].student_id_no) {
+        await conn.rollback();
+        conn.release();
+        return res.status(400).json({ error: 'User not found or has no student_id_no' });
+      }
+      const bookingUserId = userRows[0].student_id_no.toString();
+
+      // Prevent duplicate booking by same user for same available_time (use student_id_no)
+      const [existRows] = await conn.query(
+        'SELECT id FROM bookings WHERE user_id = ? AND available_time_id = ? LIMIT 1',
+        [bookingUserId, available_time_id]
+      );
+      if (existRows && existRows.length > 0) {
+        await conn.rollback();
+        conn.release();
+        return res.status(409).json({ error: 'Already booked' });
+      }
+
+      // Voucher handling (optional)
+      let appliedVoucherId = null;
+      let appliedAmount = 0.0;
+      let discountType = null;
+
+  // If client provided a voucher_inventory_id, prefer validating and using that
+      if (voucher_inventory_id) {
+        // Lock the inventory row to prevent concurrent use
+        const [invRows] = await conn.query('SELECT * FROM user_inventory WHERE inventory_id = ? FOR UPDATE', [voucher_inventory_id]);
+        if (!invRows || invRows.length === 0) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Invalid voucher inventory id' });
+        }
+        const inv = invRows[0];
+        // Verify ownership and active state
+        if (parseInt(inv.user_id, 10) !== parseInt(userId, 10)) {
+          await conn.rollback();
+          conn.release();
+          return res.status(403).json({ error: 'Voucher does not belong to user' });
+        }
+        if (inv.category !== 'voucher') {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Inventory id is not a voucher' });
+        }
+        // is_active is used in this schema to indicate usable inventory
+        if (typeof inv.is_active !== 'undefined' && parseInt(inv.is_active, 10) === 0) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Voucher already used or inactive' });
+        }
+
+        // Resolve the shop item referenced by this inventory row
+        const itemId = inv.item_id || inv.itemId || inv.item;
+        if (!itemId) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Voucher inventory missing item reference' });
+        }
+        const [vRows] = await conn.query('SELECT * FROM shop_items WHERE item_id = ? AND type = "voucher" LIMIT 1', [itemId]);
+        if (!vRows || vRows.length === 0) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Referenced voucher not found' });
+        }
+        const v = vRows[0];
+        if (v.active == 0) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Voucher inactive' });
+        }
+        if (v.expires_at && new Date(v.expires_at) < new Date()) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Voucher expired' });
+        }
+
+        // Compute discount from the shop_items record
+        const dType = (v.discount_type || 'percent').toString();
+        const dVal = parseFloat(v.discount_value || 0);
+        let discount = 0.0;
+        if (dType === 'percent') discount = sessionPrice * (dVal / 100.0);
+        else discount = Math.min(dVal, sessionPrice);
+  appliedVoucherId = v.item_id || v.itemId || v.id;
+  appliedAmount = discount;
+  discountType = dType;
+  // snapshot fields we will store on booking if columns exist
+  var voucherItemSnapshot = appliedVoucherId;
+  var voucherCodeSnapshot = v.voucher_code || v.code || v.voucherCode || null;
+
+        // mark the inventory row as used (we'll try to update later again, but set tentative flags)
+        try {
+          // prefer timestamp-based consumption for auditability
+          await conn.query('UPDATE user_inventory SET used_at = NOW() WHERE inventory_id = ? AND user_id = ?', [voucher_inventory_id, userId]);
+        } catch (e) {
+          // non-fatal; we'll log and continue — actual rollback will occur if insert fails
+          try { const fs = require('fs'); const p = require('path'); const logDir = p.join(__dirname, '..', 'logs'); if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true }); fs.appendFileSync(p.join(logDir,'bookings_error.log'), `${new Date().toISOString()} voucher_inventory update error (pre-insert): ${e && e.stack ? e.stack : e}\n`); } catch(ex){}
+        }
+      } else if (voucher_code || voucher_item_id) {
+        // Find voucher row in shop_items (legacy behavior when client sends code/item id)
+        const voucherWhere = voucher_item_id ? 'item_id = ?' : 'voucher_code = ?';
+        const voucherParam = voucher_item_id ? voucher_item_id : voucher_code;
+        const [vRows] = await conn.query(`SELECT * FROM shop_items WHERE ${voucherWhere} AND type = 'voucher' LIMIT 1`, [voucherParam]);
+        if (!vRows || vRows.length === 0) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Invalid voucher' });
+        }
+        const v = vRows[0];
+        // Check active/expiry
+        if (v.active == 0) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Voucher inactive' });
+        }
+        if (v.expires_at && new Date(v.expires_at) < new Date()) {
+          await conn.rollback();
+          conn.release();
+          return res.status(422).json({ error: 'Voucher expired' });
+        }
+        // Compute discount based on discount_type/discount_value
+        const dType = (v.discount_type || 'percent').toString();
+        const dVal = parseFloat(v.discount_value || 0);
+        let discount = 0.0;
+        if (dType === 'percent') discount = sessionPrice * (dVal / 100.0);
+        else discount = Math.min(dVal, sessionPrice);
+        appliedVoucherId = v.item_id || v.itemId || v.id;
+        appliedAmount = discount;
+        discountType = dType;
+      }
+
+      // Compute final price to store on booking (sessionPrice - appliedAmount)
+      const finalPrice = Math.max(0, sessionPrice - appliedAmount);
+
+      // Insert booking with resolved session_id, tutor_id and final price
+      // Build insert dynamically to avoid breaking when some columns are missing
+      const [bCols] = await conn.query('SHOW COLUMNS FROM bookings');
+      const bColNames = (bCols || []).map(c => c.Field);
+
+      const desired = [
+        { name: 'available_time_id', val: available_time_id },
+        { name: 'session_id', val: sessionId || null },
+        { name: 'tutor_id', val: tutorId || null },
+        { name: 'user_id', val: bookingUserId },
+        { name: 'status', val: 'booked' },
+        { name: 'price_charged', val: finalPrice },
+  { name: 'voucher_inventory_id', val: voucher_inventory_id || null },
+  { name: 'voucher_item_id', val: voucher_item_id || voucherItemSnapshot || null },
+  { name: 'voucher_code', val: voucher_code || voucherCodeSnapshot || null },
+  { name: 'voucher_discount', val: appliedAmount || null },
+        { name: 'price_before', val: sessionPrice || null },
+        { name: 'price_after', val: finalPrice || null },
+        // we prefer DB side NOW() for voucher_used_at/booked_at if present
+        { name: 'voucher_used_at', val: null, now: true },
+        { name: 'booked_at', val: null, now: true }
+      ];
+
+      const fields = [];
+      const params = [];
+      let appendNowFor = [];
+      desired.forEach(d => {
+        if (bColNames.includes(d.name)) {
+          fields.push(d.name);
+          if (d.now) {
+            appendNowFor.push(d.name);
+          } else {
+            params.push(d.val);
+          }
+        }
+      });
+
+      let insertSql;
+      // keep insert result in outer scope so we can reference ins.insertId later
+      let ins = null;
+      if (fields.length === 0) {
+        // fallback to original minimal insert if columns unexpectedly missing
+        insertSql = 'INSERT INTO bookings (available_time_id, session_id, tutor_id, user_id, status, price_charged, booked_at) VALUES (?, ?, ?, ?, ?, ?, NOW())';
+        const _res = await conn.query(insertSql, [available_time_id, sessionId || null, tutorId || null, bookingUserId, 'booked', finalPrice]);
+        ins = Array.isArray(_res) ? _res[0] : _res;
+      } else {
+        // build placeholders: for columns using NOW() we don't add a param
+        const placeholders = fields.map(f => appendNowFor.includes(f) ? 'NOW()' : '?').join(', ');
+        insertSql = `INSERT INTO bookings (${fields.join(',')}) VALUES (${placeholders})`;
+        const _res = await conn.query(insertSql, params);
+        ins = Array.isArray(_res) ? _res[0] : _res;
+      }
 
       // Increment booked count on available_times
       const updSql = 'UPDATE available_times SET booked = booked + 1 WHERE id = ?';
       await conn.query(updSql, [available_time_id]);
 
+      // If the client supplied a user-owned voucher inventory id, mark that inventory entry consumed
+      if (voucher_inventory_id) {
+        try {
+          // Ensure we only update inventory that belongs to this authenticated user
+          await conn.query('UPDATE user_inventory SET used_at = NOW() WHERE inventory_id = ? AND user_id = ?', [voucher_inventory_id, userId]);
+        } catch (e) {
+          // non-fatal: log but continue
+          try { const fs = require('fs'); const p = require('path'); const logDir = p.join(__dirname, '..', 'logs'); if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true }); fs.appendFileSync(p.join(logDir,'bookings_error.log'), `${new Date().toISOString()} voucher_inventory update error: ${e && e.stack ? e.stack : e}\n`); } catch(ex){}
+        }
+      }
+
+      // If a voucher was applied, insert voucher_usage row tied to this booking
+      if (appliedVoucherId) {
+        // Insert into voucher_usage but adapt to existing schema to avoid column/constraint errors
+        try {
+          const [cols] = await conn.query('SHOW COLUMNS FROM voucher_usage');
+          const colNames = (cols || []).map(c => c.Field);
+          const fields = [];
+          const params = [];
+
+          if (colNames.includes('user_id')) { fields.push('user_id'); params.push(bookingUserId); }
+          if (colNames.includes('item_id')) { fields.push('item_id'); params.push(appliedVoucherId); }
+          if (colNames.includes('session_id')) { fields.push('session_id'); params.push(sessionId || null); }
+          if (colNames.includes('booking_id')) { fields.push('booking_id'); params.push(ins.insertId || null); }
+          if (colNames.includes('applied_amount')) { fields.push('applied_amount'); params.push(appliedAmount); }
+          if (colNames.includes('discount_type')) { fields.push('discount_type'); params.push(discountType); }
+
+          let usageSql;
+          if (colNames.includes('applied_at')) {
+            // rely on DB to accept NOW() for applied_at if present
+            usageSql = `INSERT INTO voucher_usage (${fields.join(',')}, applied_at) VALUES (${fields.map(_=>'?').join(',')}, NOW())`;
+          } else {
+            usageSql = `INSERT INTO voucher_usage (${fields.join(',')}) VALUES (${fields.map(_=>'?').join(',')})`;
+          }
+
+          if (fields.length > 0) {
+            await conn.query(usageSql, params);
+          } else {
+            // table exists but has unexpected schema; write warning to log but don't fail booking
+            try { const fs = require('fs'); const p = require('path'); const logDir = p.join(__dirname, '..', 'logs'); if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true }); fs.appendFileSync(p.join(logDir,'bookings_error.log'), `${new Date().toISOString()} voucher_usage: no compatible columns found, skipping insert\n`); } catch(e){}
+          }
+        } catch (e) {
+          // non-fatal: log but continue (we don't want voucher insert errors to prevent booking)
+          try { const fs = require('fs'); const p = require('path'); const logDir = p.join(__dirname, '..', 'logs'); if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true }); fs.appendFileSync(p.join(logDir,'bookings_error.log'), `${new Date().toISOString()} voucher_usage insert error: ${e && e.stack ? e.stack : e}\n`); } catch(ex){}
+        }
+      }
+
       await conn.commit();
+      // Fetch the inserted booking row to return full data to clients
+      let bookingRow = null;
+      try {
+        const [rows] = await conn.query('SELECT * FROM bookings WHERE id = ? LIMIT 1', [ins.insertId || null]);
+        if (rows && rows.length > 0) bookingRow = rows[0];
+      } catch (e) {
+        // non-fatal: we'll still return booking_id below
+        try {
+          const fs = require('fs'); const p = require('path'); const logDir = p.join(__dirname, '..', 'logs'); if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true }); fs.appendFileSync(p.join(logDir,'bookings_error.log'), `${new Date().toISOString()} booking_fetch_error: ${e && e.stack ? e.stack : e}\n`);
+        } catch (ex) {}
+      }
       conn.release();
+      if (bookingRow) return res.status(201).json({ booking: bookingRow });
       return res.status(201).json({ booking_id: ins.insertId || null });
     } catch (err) {
       await conn.rollback();
       conn.release();
       console.error('Booking transaction failed', err);
+      try {
+        const fs = require('fs');
+        const p = require('path');
+        const logDir = p.join(__dirname, '..', 'logs');
+        if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+        const logFile = p.join(logDir, 'bookings_error.log');
+        const payload = `${new Date().toISOString()} Booking transaction failed: ${err && err.stack ? err.stack : (err && err.message ? err.message : JSON.stringify(err))}\n`;
+        fs.appendFileSync(logFile, payload);
+      } catch (e) {
+        console.error('Failed to write bookings_error.log', e && e.message ? e.message : e);
+      }
       return res.status(500).json({ error: 'Server error' });
     }
   } catch (err) {
     console.error('Booking route error', err);
+    try {
+      const fs = require('fs');
+      const p = require('path');
+      const logDir = p.join(__dirname, '..', 'logs');
+      if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+      const logFile = p.join(logDir, 'bookings_error.log');
+      const payload = `${new Date().toISOString()} Booking route error: ${err && err.stack ? err.stack : (err && err.message ? err.message : JSON.stringify(err))}\n`;
+      fs.appendFileSync(logFile, payload);
+    } catch (e) {
+      console.error('Failed to write bookings_error.log', e && e.message ? e.message : e);
+    }
     return res.status(500).json({ error: 'Server error' });
   }
 });
 
 module.exports = router;
+
+// Dev-only debug endpoint: list bookings for an available_time_id
+// Usage: GET /api/bookings/debug/available/:id
+if (process.env.NODE_ENV !== 'production') {
+  router.get('/debug/available/:id', async (req, res) => {
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ error: 'id required' });
+    try {
+      const conn = await pool.getConnection();
+      try {
+        const [rows] = await conn.query('SELECT id, available_time_id, session_id, user_id, status, price_charged, booked_at FROM bookings WHERE available_time_id = ? ORDER BY booked_at DESC', [id]);
+        conn.release();
+        return res.json({ bookings: rows || [] });
+      } catch (err) {
+        conn.release();
+        console.error('Debug fetch bookings failed', err);
+        return res.status(500).json({ error: 'Server error' });
+      }
+    } catch (err) {
+      console.error('Debug booking route error', err);
+      return res.status(500).json({ error: 'Server error' });
+    }
+  });
+}
