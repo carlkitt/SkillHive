@@ -1,0 +1,13 @@
+{
+  "id": "b5438ec3-d611-42d2-b046-3b672d7eaf59",
+  "meta": {
+    "name": "Admin Skillhive",
+    "icon": "https://web.kottster.app/icon.png"
+  },
+  "menuPageOrder": [
+    "schoolStudents",
+    "dashboard",
+    "learners",
+    "tutors"
+  ]
+}

@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:provider/provider.dart';
+import 'package:skillhive/providers/notification_count_provider.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({Key? key}) : super(key: key);
@@ -102,10 +104,14 @@ class _SearchScreenState extends State<SearchScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[300],
 
-      // ✅ Reusable bottom navigation
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: _currentIndex,
-        onTap: _onBottomNavTapped,
+      // ✅ Reusable bottom navigation with unread badge
+      bottomNavigationBar: Consumer<NotificationCountProvider>(
+        builder:
+            (ctx, notifier, _) => AppBottomNav(
+              currentIndex: _currentIndex,
+              onTap: _onBottomNavTapped,
+              unreadNotifications: notifier.count,
+            ),
       ),
 
       body: SafeArea(

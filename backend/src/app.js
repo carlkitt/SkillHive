@@ -42,6 +42,7 @@ const feedbackRoutes = require('./routes/feedback');
 const featuredTutorsRoutes = require('./routes/featured_tutors');
 const leaderboardRoutes = require('./routes/leaderboard');
 const tutorBookingsRoutes = require('./routes/tutor_bookings');
+const notificationsRoutes = require('./routes/notifications');
 
 // =======================
 // App Setup
@@ -100,6 +101,7 @@ app.use('/api/message', messageRoutes);
 app.use('/api', availableTimeRoutes);
 app.use('/api/bookings', bookingsRoutes);
 app.use('/api', tutorBookingsRoutes);
+app.use('/api/notifications', notificationsRoutes);
 
 // =======================
 // Server Start (with WebSocket)

@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:skillhive/screens/messenger/_messenger_screen.dart'; // <-- Add this import
 import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
+import 'package:provider/provider.dart';
+import 'package:skillhive/providers/notification_count_provider.dart';
 import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add this import
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/widgets/remote_asset.dart';
@@ -435,11 +437,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           );
         },
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 3, // Set the active tab to Profile
-        onTap: (index) {
-          // Navigation handled by AppBottomNav
-        },
+      bottomNavigationBar: Consumer<NotificationCountProvider>(
+        builder:
+            (ctx, notifier, _) => AppBottomNav(
+              currentIndex: 3, // Set the active tab to Profile
+              onTap: (index) {},
+              unreadNotifications: notifier.count,
+            ),
       ),
     );
   }

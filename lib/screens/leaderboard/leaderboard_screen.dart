@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/widgets/app_bottom_nav.dart';
+import 'package:provider/provider.dart';
+import 'package:skillhive/providers/notification_count_provider.dart';
 import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
 import 'dart:convert';
@@ -692,11 +694,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 2,
-        onTap: (index) {
-          // Navigation handled by AppBottomNav
-        },
+      bottomNavigationBar: Consumer<NotificationCountProvider>(
+        builder:
+            (ctx, notifier, _) => AppBottomNav(
+              currentIndex: 2,
+              onTap: (index) {},
+              unreadNotifications: notifier.count,
+            ),
       ),
     );
   }

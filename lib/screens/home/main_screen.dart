@@ -12,6 +12,8 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/screens/leaderboard/leaderboard_screen.dart'; // Import LeaderboardScreen
+import 'package:provider/provider.dart';
+import 'package:skillhive/providers/notification_count_provider.dart';
 import '/screens/category/category_screen.dart'; // Add this import
 import 'package:skillhive/widgets/floating_mission.dart'; // <-- Add this import
 import 'package:skillhive/data/mock_missions.dart'; // <-- Add this import
@@ -103,11 +105,13 @@ class _MainScreenState extends State<MainScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[300],
 
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 0, // Set the active tab to Home
-        onTap: (index) {
-          // Navigation handled by AppBottomNav
-        },
+      bottomNavigationBar: Consumer<NotificationCountProvider>(
+        builder:
+            (ctx, notifier, _) => AppBottomNav(
+              currentIndex: 0,
+              onTap: (index) {},
+              unreadNotifications: notifier.count,
+            ),
       ),
 
       body: Stack(

@@ -5,6 +5,23 @@ const JWT_SECRET = require('../config/secret');
 
 const router = express.Router();
 
+// Helper: write full error stacks to a persistent log for debugging when console isn't available
+const fs = require('fs');
+const path = require('path');
+function dumpFullError(err, contextLabel) {
+  try {
+    const logDir = path.join(__dirname, '..', 'logs');
+    if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+    const file = path.join(logDir, 'bookings_error_full.log');
+    const body = (err && err.stack) ? err.stack : (err && err.message ? err.message : JSON.stringify(err));
+    const payload = `${new Date().toISOString()} ${contextLabel || ''}\n${body}\n\n`;
+    fs.appendFileSync(file, payload);
+  } catch (e) {
+    // best-effort: if logging fails, fall back to console
+    console.error('Failed to write bookings_error_full.log', e && e.message ? e.message : e);
+  }
+}
+
 // GET /bookings/:id -> return booking row
 router.get('/:id', async (req, res) => {
   const id = req.params.id;
@@ -84,13 +101,22 @@ router.post('/', async (req, res) => {
       }
 
       // Resolve DB user identifier used by bookings table (bookings.user_id references users.student_id_no)
-      const [userRows] = await conn.query('SELECT student_id_no FROM users WHERE user_id = ? LIMIT 1', [userId]);
+      // Some deployments use different name columns (fullname, full_name, name, display_name); detect what's available.
+      const [uCols] = await conn.query('SHOW COLUMNS FROM users');
+      const uColNames = (uCols || []).map(c => c.Field);
+      const nameCandidates = ['fullname', 'full_name', 'name', 'display_name', 'first_name'];
+      let nameField = null;
+      for (const f of nameCandidates) if (uColNames.includes(f)) { nameField = f; break; }
+      const selectCols = ['student_id_no'];
+      if (nameField) selectCols.push(`${nameField} AS fullname`);
+      const [userRows] = await conn.query(`SELECT ${selectCols.join(', ')} FROM users WHERE user_id = ? LIMIT 1`, [userId]);
       if (!userRows || userRows.length === 0 || !userRows[0].student_id_no) {
         await conn.rollback();
         conn.release();
         return res.status(400).json({ error: 'User not found or has no student_id_no' });
       }
       const bookingUserId = userRows[0].student_id_no.toString();
+      const bookingUserFullname = userRows[0].fullname || null;
 
       // Prevent duplicate booking by same user for same available_time (use student_id_no)
       const [existRows] = await conn.query(
@@ -322,6 +348,46 @@ router.post('/', async (req, res) => {
         }
       }
 
+      // Attempt to create an in-app notification for the tutor (in same transaction)
+      // Track created notification id to return in the API response
+      let createdNotificationId = null;
+      try {
+        if (tutorId) {
+          const [nCols] = await conn.query('SHOW COLUMNS FROM notifications');
+          const nColNames = (nCols || []).map(c => c.Field);
+          const notifFields = [];
+          const notifParams = [];
+          if (nColNames.includes('user_id')) { notifFields.push('user_id'); notifParams.push(tutorId); }
+          if (nColNames.includes('sender_id')) { notifFields.push('sender_id'); notifParams.push(userId); }
+          if (nColNames.includes('type')) { notifFields.push('type'); notifParams.push('booking_request'); }
+          if (nColNames.includes('title')) { notifFields.push('title'); notifParams.push('New booking request'); }
+          if (nColNames.includes('message')) {
+            const actor = bookingUserFullname ? bookingUserFullname : 'A learner';
+            notifFields.push('message'); notifParams.push(`${actor} requested a session`);
+          }
+          if (nColNames.includes('payload')) {
+            notifFields.push('payload'); notifParams.push(JSON.stringify({ bookingId: ins.insertId || null, available_time_id, sessionId }));
+          }
+          if (nColNames.includes('icon')) { notifFields.push('icon'); notifParams.push(null); }
+          if (nColNames.includes('is_read')) { notifFields.push('is_read'); notifParams.push(0); }
+          if (nColNames.includes('related_id')) { notifFields.push('related_id'); notifParams.push(ins.insertId || null); }
+          if (notifFields.length > 0) {
+            let notifSql;
+            if (nColNames.includes('created_at')) {
+              notifSql = `INSERT INTO notifications (${notifFields.join(',')}, created_at) VALUES (${notifFields.map(_=>'?').join(',')}, NOW())`;
+            } else {
+              notifSql = `INSERT INTO notifications (${notifFields.join(',')}) VALUES (${notifFields.map(_=>'?').join(',')})`;
+            }
+            const _res = await conn.query(notifSql, notifParams);
+            const notifIns = Array.isArray(_res) ? _res[0] : _res;
+            createdNotificationId = notifIns.insertId || null;
+          }
+        }
+      } catch (e) {
+        // non-fatal: log and continue (do not fail booking because notifications failed)
+        try { const fs = require('fs'); const p = require('path'); const logDir = p.join(__dirname, '..', 'logs'); if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true }); fs.appendFileSync(p.join(logDir,'bookings_error.log'), `${new Date().toISOString()} notification insert error: ${e && e.stack ? e.stack : e}\n`); } catch(ex){}
+      }
+
       await conn.commit();
       // Fetch the inserted booking row to return full data to clients
       let bookingRow = null;
@@ -335,12 +401,24 @@ router.post('/', async (req, res) => {
         } catch (ex) {}
       }
       conn.release();
-      if (bookingRow) return res.status(201).json({ booking: bookingRow });
-      return res.status(201).json({ booking_id: ins.insertId || null });
+      // If we created a notification, fetch it to include in the response
+      let notificationRow = null;
+      if (createdNotificationId) {
+        try {
+          const [nRows] = await conn.query('SELECT * FROM notifications WHERE id = ? LIMIT 1', [createdNotificationId]);
+          if (nRows && nRows.length > 0) notificationRow = nRows[0];
+        } catch (e) {
+          // non-fatal
+        }
+      }
+
+      if (bookingRow) return res.status(201).json({ booking: bookingRow, notification: notificationRow });
+      return res.status(201).json({ booking_id: ins.insertId || null, notification: notificationRow });
     } catch (err) {
       await conn.rollback();
       conn.release();
-      console.error('Booking transaction failed', err);
+    console.error('Booking transaction failed', err);
+    try { dumpFullError(err, 'Booking transaction failed'); } catch(e) { console.error('dumpFullError failed', e); }
       try {
         const fs = require('fs');
         const p = require('path');
@@ -355,7 +433,8 @@ router.post('/', async (req, res) => {
       return res.status(500).json({ error: 'Server error' });
     }
   } catch (err) {
-    console.error('Booking route error', err);
+  console.error('Booking route error', err);
+  try { dumpFullError(err, 'Booking route error'); } catch(e) { console.error('dumpFullError failed', e); }
     try {
       const fs = require('fs');
       const p = require('path');

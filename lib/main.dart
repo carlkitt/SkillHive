@@ -26,6 +26,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'providers/cart_provider.dart';
+import 'providers/notification_count_provider.dart';
 
 Future<String?> getInitialRoute() async {
   final prefs = await SharedPreferences.getInstance();
@@ -84,7 +85,10 @@ void main() {
 
       runApp(
         MultiProvider(
-          providers: [ChangeNotifierProvider(create: (_) => CartProvider())],
+          providers: [
+            ChangeNotifierProvider(create: (_) => CartProvider()),
+            ChangeNotifierProvider(create: (_) => NotificationCountProvider()),
+          ],
           child: SkillHiveApp(initialRoute: initialRoute),
         ),
       );
