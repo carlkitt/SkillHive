@@ -230,8 +230,9 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                     Text(
                       session['sessionName'],
                       style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        color: Colors.black87,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -297,7 +298,7 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                             selectedIndex = i;
                           });
                         },
-                child: _timeSlotTile(slot, isSelected, isOngoing),
+                child: _timeSlotTile(context, slot, isSelected, isOngoing),
               );
             }),
           SizedBox(height: 18),
@@ -456,7 +457,12 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
   }
 }
 
-Widget _timeSlotTile(AvailableTime slot, bool isSelected, bool isOngoing) {
+Widget _timeSlotTile(
+  BuildContext context,
+  AvailableTime slot,
+  bool isSelected,
+  bool isOngoing,
+) {
   return Opacity(
     opacity: isOngoing ? 0.5 : 1.0,
     child: Container(
@@ -486,13 +492,71 @@ Widget _timeSlotTile(AvailableTime slot, bool isSelected, bool isOngoing) {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${slot.day}, ${slot.time}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: Colors.black87,
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${slot.day}, ${slot.time}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                    if (slot.topicTitle.isNotEmpty)
+                      Expanded(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                slot.topicTitle,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.black54,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // Larger, more noticeable icon with tappable area
+                            IconButton(
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder:
+                                      (ctx) => AlertDialog(
+                                        title: Text(slot.topicTitle),
+                                        content: Text(slot.topicDescription),
+                                        actions: [
+                                          TextButton(
+                                            onPressed:
+                                                () => Navigator.of(ctx).pop(),
+                                            child: const Text('Close'),
+                                          ),
+                                        ],
+                                      ),
+                                );
+                              },
+                              icon: Icon(
+                                Icons.lightbulb_outline,
+                                size: 22,
+                                color: Colors.amber[800],
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              tooltip: 'Topic details',
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
                 SizedBox(height: 2),
                 Row(

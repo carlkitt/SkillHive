@@ -3,6 +3,8 @@ class AvailableTime {
   final int? sessionId;
   final String day;
   final String time;
+  final String topicTitle;
+  final String topicDescription;
   final int booked;
   final int capacity;
   final bool ongoing;
@@ -12,6 +14,8 @@ class AvailableTime {
     this.sessionId,
     required this.day,
     required this.time,
+    this.topicTitle = '',
+    this.topicDescription = '',
     required this.booked,
     required this.capacity,
     required this.ongoing,
@@ -32,5 +36,9 @@ class AvailableTime {
         (m['ongoing'] == 1 ||
             m['ongoing'] == true ||
             m['ongoing']?.toString() == '1'),
+    topicTitle: (m['topic_title'] ?? m['title'] ?? m['topic'] ?? '').toString(),
+    topicDescription:
+        (m['topic_description'] ?? m['description'] ?? m['details'] ?? '')
+            .toString(),
   );
 }

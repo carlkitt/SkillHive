@@ -26,14 +26,69 @@ class AvailableTimeCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                "${slot.day}, ${slot.time}",
-                style: const TextStyle(
-                  fontWeight: FontWeight.w500,
-                  fontSize: 13,
-                ),
+              // Top row: time on left, prominent topic title + icon on right
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      "${slot.day}, ${slot.time}",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  if (slot.topicTitle.isNotEmpty)
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Subtle pill background to highlight the topic
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.amber[50],
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  MediaQuery.of(context).size.width * 0.35,
+                            ),
+                            child: Text(
+                              slot.topicTitle,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            icon: Icon(
+                              Icons.lightbulb_outline,
+                              color: Colors.amber[800],
+                              size: 20,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            onPressed: null,
+                            tooltip: 'Topic',
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Text(
@@ -54,15 +109,8 @@ class AvailableTimeCard extends StatelessWidget {
                     ),
                 ],
               ),
-              // small session id hint for debugging/linking
-              if (slot.sessionId != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'session: ${slot.sessionId}',
-                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                  ),
-                ),
+              // session id is intentionally not shown in the production UI
+              // (it was previously used for debugging/linking)
             ],
           ),
         ),
