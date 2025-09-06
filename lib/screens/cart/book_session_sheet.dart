@@ -94,8 +94,12 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
   Future<void> _loadUserVouchers() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final userId = prefs.getString('user_id');
-      if (userId == null) return;
+      // SharedPreferences may store user_id as int or String depending on where it was saved.
+      final rawUserId = prefs.get('user_id');
+      if (rawUserId == null) return;
+      final userId =
+          rawUserId is int ? rawUserId.toString() : rawUserId.toString();
+      if (userId.isEmpty) return;
       final apiBase =
           dotenv.env['API_BASE_URL'] ?? 'http://192.168.31.188:3000';
       final uri = Uri.parse('$apiBase/api/inventory/$userId');
@@ -377,7 +381,7 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                         } else {
                           // Default behavior when no onConfirm provided:
                           // Try immediate booking, fall back to add-to-cart.
-                          Navigator.of(context).pop();
+                          // (Do not pop again here — sheet already closed)
                           try {
                             final availId = chosen.id ?? 0;
                             if (availId > 0) {
@@ -420,7 +424,11 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                               'sessionId': chosen.sessionId,
                             };
                             await provider.add(sessionMap);
-                            Navigator.pushNamed(context, '/hivecart');
+                            // Use root navigator to ensure we can push after the sheet was closed
+                            Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).pushNamed('/hivecart');
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(

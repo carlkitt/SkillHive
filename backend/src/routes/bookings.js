@@ -254,7 +254,7 @@ router.post('/', async (req, res) => {
         { name: 'session_id', val: sessionId || null },
         { name: 'tutor_id', val: tutorId || null },
         { name: 'user_id', val: bookingUserId },
-        { name: 'status', val: 'booked' },
+        { name: 'status', val: 'pending' },
         { name: 'price_charged', val: finalPrice },
   { name: 'voucher_inventory_id', val: voucher_inventory_id || null },
   { name: 'voucher_item_id', val: voucher_item_id || voucherItemSnapshot || null },
@@ -287,7 +287,7 @@ router.post('/', async (req, res) => {
       if (fields.length === 0) {
         // fallback to original minimal insert if columns unexpectedly missing
         insertSql = 'INSERT INTO bookings (available_time_id, session_id, tutor_id, user_id, status, price_charged, booked_at) VALUES (?, ?, ?, ?, ?, ?, NOW())';
-        const _res = await conn.query(insertSql, [available_time_id, sessionId || null, tutorId || null, bookingUserId, 'booked', finalPrice]);
+        const _res = await conn.query(insertSql, [available_time_id, sessionId || null, tutorId || null, bookingUserId, 'pending', finalPrice]);
         ins = Array.isArray(_res) ? _res[0] : _res;
       } else {
         // build placeholders: for columns using NOW() we don't add a param

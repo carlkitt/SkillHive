@@ -3,7 +3,6 @@ import 'package:skillhive/data/mock_messenger_chats.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:skillhive/widgets/remote_asset.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -17,36 +16,6 @@ String _getApiBaseUrl() {
     return dotenv.env['API_BASE_URL'] ?? '';
   } catch (_) {
     return '';
-  }
-}
-
-// Top-level helper to update user status on the backend. Made file-private
-// (leading underscore) so both _MessengerScreenState and _ChatScreenState
-// can call it.
-Future<void> _updateStatusOnServer(String status) async {
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('jwt_token');
-    final userId = prefs.getString('user_id');
-    if (token == null || userId == null) return;
-    final apiBase = _getApiBaseUrl();
-    final uri =
-        apiBase.isNotEmpty
-            ? Uri.parse('$apiBase/api/user/status')
-            : Uri.parse('http://localhost:3000/api/user/status');
-    final resp = await http
-        .post(
-          uri,
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $token',
-          },
-          body: jsonEncode({'user_id': userId, 'status': status}),
-        )
-        .timeout(const Duration(seconds: 5));
-    print('[Messenger] set status $status -> ${resp.statusCode} ${resp.body}');
-  } catch (e) {
-    print('[Messenger] set status error: $e');
   }
 }
 
@@ -66,8 +35,7 @@ class _MessengerScreenState extends State<MessengerScreen> {
   @override
   void initState() {
     super.initState();
-    // Check auth on startup and fetch users only when token is valid.
-    _checkAuthOnStart();
+    _fetchUsers();
     _searchController.addListener(_applyFilter);
     // listen for global message events to update list previews & unread counts
     MessageBus.instance.stream.listen((e) {
@@ -76,51 +44,6 @@ class _MessengerScreenState extends State<MessengerScreen> {
         _onIncomingMessage(e.fromId!, e.text, e.time);
       }
     });
-  }
-
-  // Verify token presence and expiry on app start. If missing/expired,
-  // clear auth and navigate to the login screen.
-  Future<void> _checkAuthOnStart() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('jwt_token');
-      final expired = await _isTokenExpiredOrMissing(token);
-      if (expired) {
-        await _handleAuthFailure();
-        return;
-      }
-    } catch (_) {
-      // if prefs can't be read, treat as unauthenticated
-      await _handleAuthFailure();
-      return;
-    }
-
-    // token present and not expired -> continue normal startup
-    _fetchUsers();
-  }
-
-  // Returns true when token is missing, malformed, or expired.
-  Future<bool> _isTokenExpiredOrMissing(String? token) async {
-    if (token == null || token.isEmpty) return true;
-    try {
-      final parts = token.split('.');
-      if (parts.length != 3) return true;
-      var payload = parts[1];
-      // pad base64 if needed
-      final padLength = (4 - payload.length % 4) % 4;
-      payload = payload + '=' * padLength;
-      final decoded = utf8.decode(base64Url.decode(payload));
-      final Map<String, dynamic> map = jsonDecode(decoded);
-      final exp = map['exp'];
-      if (exp == null) return false; // no exp claim -> assume valid
-      final expInt = exp is int ? exp : int.tryParse(exp.toString());
-      if (expInt == null) return true;
-      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      return nowSec >= expInt;
-    } catch (_) {
-      // treat decode errors as expired/malformed
-      return true;
-    }
   }
 
   @override
@@ -166,47 +89,6 @@ class _MessengerScreenState extends State<MessengerScreen> {
             }).toList();
       }
     });
-  }
-
-  // New helper: clear auth state and navigate to login screen.
-  Future<void> _handleAuthFailure() async {
-    if (!mounted) return;
-    try {
-      // Try to mark user inactive on server (best effort) before clearing local auth
-      await _updateStatusOnServer('inactive');
-    } catch (_) {}
-
-    try {
-      // Clear auth state first
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('jwt_token');
-      await prefs.remove('user_id');
-      await prefs.remove('username');
-      await prefs.remove('full_name');
-    } catch (_) {}
-
-    try {
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder:
-            (ctx) => AlertDialog(
-              title: const Text('Session expired'),
-              content: const Text(
-                'Your session has expired. Please log in again.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.of(context).pushReplacementNamed('/login');
-                  },
-                  child: const Text('Login'),
-                ),
-              ],
-            ),
-      );
-    } catch (_) {}
   }
 
   Future<void> _fetchUsers() async {
@@ -262,19 +144,17 @@ class _MessengerScreenState extends State<MessengerScreen> {
         }
       }
 
-      // If server responded with 401, treat as expired/invalid JWT: log out
       if (resp.statusCode == 401) {
-        await _handleAuthFailure();
+        // cannot fetch conversations due to auth; clear users so UI falls back
+        // to mock data.
         _users = [];
-        _filtered = [];
-        setState(() {
-          _loading = false;
-        });
-        return;
-      }
-
-      // If we didn't get a successful conversation list, try /api/user as fallback
-      if (resp.statusCode != 200) {
+      } else if (resp.statusCode != 200) {
+      } else {
+        // non-200 (for example 404) from /api/conversation — try the /api/user
+        // endpoint which returns a user list the UI can consume.
+        print(
+          '[Messenger] /api/conversation returned ${resp.statusCode}; trying /api/user',
+        );
         try {
           final userUri =
               apiUrl.isNotEmpty
@@ -286,19 +166,10 @@ class _MessengerScreenState extends State<MessengerScreen> {
           print(
             '[Messenger] /api/user response (${userResp.statusCode}): ${userResp.body}',
           );
-
-          if (userResp.statusCode == 401) {
-            await _handleAuthFailure();
-            _users = [];
-            _filtered = [];
-            setState(() {
-              _loading = false;
-            });
-            return;
-          }
-
           if (userResp.statusCode == 200) {
             final body = jsonDecode(userResp.body);
+            // fall through to parse below by assigning to respBody via local var
+            // (we reuse parsing logic after this conditional block)
             final parsedBody = body;
             List<dynamic> arr = [];
             if (parsedBody is List)
@@ -310,7 +181,6 @@ class _MessengerScreenState extends State<MessengerScreen> {
             _users =
                 arr.map((e) => Map<String, dynamic>.from(e as Map)).toList();
           } else if (userResp.statusCode == 401) {
-            // handled above, but keep defensive fallback
             _users = [];
           } else {
             _users = [];
@@ -319,8 +189,10 @@ class _MessengerScreenState extends State<MessengerScreen> {
           print('[Messenger] /api/user fallback failed: $e3');
           _users = [];
         }
-      } else {
-        // resp.statusCode == 200 -> parse conversation response
+      }
+
+      // If we got a 200 from the original /api/conversation, parse it here.
+      if (resp.statusCode == 200) {
         final body = jsonDecode(resp.body);
         List<dynamic> arr = [];
         if (body is List)
@@ -373,6 +245,8 @@ class _MessengerScreenState extends State<MessengerScreen> {
         } catch (_) {
           // ignore prefs errors and leave users as-is
         }
+      } else {
+        _users = [];
       }
     } catch (e) {
       // network failed; keep users empty so UI falls back to mock data
@@ -562,50 +436,37 @@ class _MessengerScreenState extends State<MessengerScreen> {
                             ),
                             child: Row(
                               children: [
-                                // Avatar + badge (network-first for backend-served assets)
-                                Builder(
-                                  builder: (_) {
-                                    final backendBase = _getApiBaseUrl();
-                                    return Stack(
-                                      children: [
-                                        ClipOval(
-                                          child: SizedBox(
-                                            width: 56,
-                                            height: 56,
-                                            child:
-                                                profilePic.isNotEmpty
-                                                    ? RemoteAsset(
-                                                      profilePic,
-                                                      width: 56,
-                                                      height: 56,
-                                                      backendBase: backendBase,
-                                                      fit: BoxFit.cover,
-                                                    )
-                                                    : Container(
-                                                      width: 56,
-                                                      height: 56,
-                                                      color: Colors.grey[200],
-                                                    ),
-                                          ),
-                                        ),
-                                        if ((chat['status'] ?? null) != null)
-                                          Positioned(
-                                            bottom: 2,
-                                            right: 2,
-                                            child: CircleAvatar(
-                                              radius: 8,
-                                              backgroundColor: Colors.white,
-                                              child: CircleAvatar(
-                                                radius: 6,
-                                                backgroundColor: _statusColor(
-                                                  chat['status'],
-                                                ),
-                                              ),
+                                // Avatar + badge
+                                Stack(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 28,
+                                      backgroundImage:
+                                          profilePic.isNotEmpty
+                                              ? (profilePic.startsWith('http')
+                                                  ? NetworkImage(profilePic)
+                                                      as ImageProvider
+                                                  : AssetImage(profilePic)
+                                                      as ImageProvider)
+                                              : null,
+                                      backgroundColor: Colors.grey[200],
+                                    ),
+                                    if ((chat['status'] ?? null) != null)
+                                      Positioned(
+                                        bottom: 2,
+                                        right: 2,
+                                        child: CircleAvatar(
+                                          radius: 8,
+                                          backgroundColor: Colors.white,
+                                          child: CircleAvatar(
+                                            radius: 6,
+                                            backgroundColor: _statusColor(
+                                              chat['status'],
                                             ),
                                           ),
-                                      ],
-                                    );
-                                  },
+                                        ),
+                                      ),
+                                  ],
                                 ),
                                 const SizedBox(width: 12),
 
@@ -859,20 +720,6 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _handleAuthFailure() async {
     if (!mounted) return;
     try {
-      // Try to mark user inactive on server (best effort) before clearing local auth
-      await _updateStatusOnServer('inactive');
-    } catch (_) {}
-
-    try {
-      // Clear auth state first
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('jwt_token');
-      await prefs.remove('user_id');
-      await prefs.remove('username');
-      await prefs.remove('full_name');
-    } catch (_) {}
-
-    try {
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -894,36 +741,6 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
       );
     } catch (_) {}
-  }
-
-  // Helper to update user status on the backend. Library-private so no extra imports.
-  Future<void> _updateStatusOnServer(String status) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('jwt_token');
-      final userId = prefs.getString('user_id');
-      if (token == null || userId == null) return;
-      final apiBase = _getApiBaseUrl();
-      final uri =
-          apiBase.isNotEmpty
-              ? Uri.parse('$apiBase/api/user/status')
-              : Uri.parse('http://localhost:3000/api/user/status');
-      final resp = await http
-          .post(
-            uri,
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({'user_id': userId, 'status': status}),
-          )
-          .timeout(const Duration(seconds: 5));
-      print(
-        '[Messenger] set status $status -> ${resp.statusCode} ${resp.body}',
-      );
-    } catch (e) {
-      print('[Messenger] set status error: $e');
-    }
   }
 
   // Ensure a conversation exists on the backend for direct messaging.

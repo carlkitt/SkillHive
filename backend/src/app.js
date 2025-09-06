@@ -41,8 +41,6 @@ const bookingsRoutes = require('./routes/bookings');
 const feedbackRoutes = require('./routes/feedback');
 const featuredTutorsRoutes = require('./routes/featured_tutors');
 const leaderboardRoutes = require('./routes/leaderboard');
-const tutorBookingsRoutes = require('./routes/tutor_bookings');
-const notificationsRoutes = require('./routes/notifications');
 
 // =======================
 // App Setup
@@ -50,34 +48,6 @@ const notificationsRoutes = require('./routes/notifications');
 const app = express();
 app.use(cors());
 app.use(express.json());
-
-// Serve static assets (images, uploads) from the repository assets/ folder
-// Frontend may call e.g. http://<backend>/assets/images/skillhive_logo.png
-const path = require('path');
-// Serve from backend/src/assets if present, otherwise fall back to repo root assets/
-const backendAssets = path.join(__dirname, 'assets');
-const repoAssets = path.join(__dirname, '..', '..', 'assets');
-if (require('fs').existsSync(backendAssets)) {
-    app.use('/assets', express.static(backendAssets));
-} else {
-    app.use('/assets', express.static(repoAssets));
-}
-
-// Ensure logs directory exists and add a simple request logger that writes
-// each incoming request to a file so we can inspect requests that triggered
-// server errors even if console output was missed.
-const fs = require('fs');
-const logsDir = path.join(__dirname, 'logs');
-if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
-app.use((req, res, next) => {
-    try {
-        const entry = `${new Date().toISOString()} ${req.method} ${req.originalUrl} FROM ${req.ip}\n`;
-        fs.appendFileSync(path.join(logsDir, 'requests.log'), entry);
-    } catch (e) {
-        console.error('Failed to write request log', e && e.message ? e.message : e);
-    }
-    next();
-});
 
 // =======================
 // Routes
@@ -100,8 +70,6 @@ app.use('/api/conversation', conversationRoutes);
 app.use('/api/message', messageRoutes);
 app.use('/api', availableTimeRoutes);
 app.use('/api/bookings', bookingsRoutes);
-app.use('/api', tutorBookingsRoutes);
-app.use('/api/notifications', notificationsRoutes);
 
 // =======================
 // Server Start (with WebSocket)
@@ -141,11 +109,9 @@ async function ensureConversationTables() {
         }
 }
 
-const PORT = process.env.PORT || 3000;
 ensureConversationTables().then(() => {
-    // Bind to 0.0.0.0 so server is reachable via localhost and LAN IPs
-    server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
+    server.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
 }).catch(err => {
     console.error('Startup error ensuring tables:', err && err.message ? err.message : err);
-    server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
+    server.listen(3000, () => console.log('Backend running on http://192.168.31.224:3000'));
 });

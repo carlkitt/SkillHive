@@ -29,21 +29,66 @@ class _NotificationScreenState extends State<NotificationScreen> {
     setState(() => _loading = true);
     try {
       final prefs = await SharedPreferences.getInstance();
+      // read user_id robustly (could be saved as int or String)
+      final rawUserId =
+          prefs.get('user_id') ??
+          prefs.get('userId') ??
+          prefs.get('id') ??
+          prefs.get('uid');
+      if (rawUserId == null) {
+        setState(() => visibleNotifications = []);
+        return;
+      }
       final userIdStr =
-          prefs.getString('user_id') ?? prefs.getString('userId') ?? '';
-      if (userIdStr.isEmpty) {
+          rawUserId is int ? rawUserId.toString() : rawUserId.toString();
+      if (userIdStr.trim().isEmpty) {
         setState(() => visibleNotifications = []);
         return;
       }
 
       final data = await NotificationService.fetchNotifications();
       // expect data as list of maps
-      final uid = userIdStr.toString();
+      final uid = userIdStr;
+
+      // helper to extract possible recipient keys and normalize to string
+      String _targetOf(dynamic n) {
+        if (n == null) return '';
+        try {
+          if (n is Map) {
+            final keys = [
+              'user_id',
+              'userId',
+              'to_user',
+              'recipient_id',
+              'target',
+              'target_user',
+              'receiver_id',
+              'user',
+            ];
+            for (final k in keys) {
+              if (n.containsKey(k) && n[k] != null) return n[k].toString();
+            }
+            // fallback: if map has only one key that looks numeric, try that
+            if (n.length == 1) return n.values.first?.toString() ?? '';
+            return '';
+          }
+          return n.toString();
+        } catch (_) {
+          return '';
+        }
+      }
+
       final filtered =
           data.where((n) {
-            final target = (n['user_id'] ?? n['userId'] ?? '').toString();
-            return target == uid || target == '';
+            final target = _targetOf(n);
+            return target == '' || target == uid;
           }).toList();
+
+      // Debug: log counts to help troubleshooting (visible in debug console)
+      debugPrint(
+        '[Notifications] fetched=${data.length} filtered=${filtered.length} uid=$uid',
+      );
+
       setState(
         () =>
             visibleNotifications =
@@ -52,14 +97,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
     } catch (e) {
       // fallback to mock data on error
       final prefs = await SharedPreferences.getInstance();
-      final userIdStr =
-          prefs.getString('user_id') ?? prefs.getString('userId') ?? '';
-      final uid = userIdStr.toString();
+      final rawUserId =
+          prefs.get('user_id') ??
+          prefs.get('userId') ??
+          prefs.get('id') ??
+          prefs.get('uid');
+      final uid =
+          rawUserId == null
+              ? ''
+              : (rawUserId is int
+                  ? rawUserId.toString()
+                  : rawUserId.toString());
       final filtered =
           notificationsMockData.where((n) {
             final target = n['user_id']?.toString() ?? '';
-            return target == uid || target == '';
+            return target == '' || target == uid;
           }).toList();
+      debugPrint(
+        '[Notifications] using mock filtered=${filtered.length} uid=$uid',
+      );
       setState(
         () =>
             visibleNotifications =

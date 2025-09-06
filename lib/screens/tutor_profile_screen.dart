@@ -10,6 +10,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:skillhive/services/booking_service.dart';
+import 'package:skillhive/screens/create_session_screen.dart';
 
 /// TutorProfileScreen
 /// A feature-rich tutor profile screen that shows: header with avatar,
@@ -198,13 +199,27 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                       icon: const Icon(Icons.settings),
                       color: Colors.black,
                       onPressed: () async {
+                        // Show a dropdown menu like in profile_screen
                         final selected = await showMenu<String>(
                           context: context,
-                          position: const RelativeRect.fromLTRB(200, 80, 16, 0),
+                          position: const RelativeRect.fromLTRB(
+                            1000,
+                            80,
+                            16,
+                            0,
+                          ),
                           items: const [
+                            PopupMenuItem<String>(
+                              value: 'edit_profile',
+                              child: Text('Edit Profile'),
+                            ),
                             PopupMenuItem<String>(
                               value: 'settings',
                               child: Text('Settings'),
+                            ),
+                            PopupMenuItem<String>(
+                              value: 'create_session',
+                              child: Text('Create Session'),
                             ),
                             PopupMenuItem<String>(
                               value: 'logout',
@@ -212,7 +227,20 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                             ),
                           ],
                         );
-                        if (selected == 'logout') {
+                        // Handle menu selection
+                        if (selected == 'edit_profile') {
+                          // TODO: navigate to edit profile screen if available
+                        } else if (selected == 'settings') {
+                          // TODO: navigate to settings screen if available
+                        } else if (selected == 'create_session') {
+                          // Navigate to Create Session screen
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CreateSessionScreen(),
+                            ),
+                          );
+                        } else if (selected == 'logout') {
                           await _logout(context);
                         }
                       },
@@ -288,7 +316,7 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                     Expanded(
                       child: Text(
                         // Prefer server-provided successfulSessions; fall back to tutor.totalSessions or a dash
-                        '${s.successfulSessions > 0 ? s.successfulSessions.toString() : (widget.tutor.totalSessions > 0 ? widget.tutor.totalSessions.toString() : '—')} Booked',
+                        '${s.successfulSessions > 0 ? s.successfulSessions.toString() : (widget.tutor.totalSessions > 0 ? widget.tutor.totalSessions.toString() : "—")} Booked',
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),
@@ -398,10 +426,6 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                                           item['booked']?.toString() ?? '';
                                       final cap =
                                           item['capacity']?.toString() ?? '';
-                                      final availId =
-                                          item['id'] ??
-                                          item['available_time_id'] ??
-                                          item['ID'];
                                       return ListTile(
                                         title: Text(
                                           label.trim().isEmpty
@@ -421,10 +445,6 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                         );
                         if (pick == null) return;
                         final item = pick as Map<String, dynamic>;
-                        final availId =
-                            item['id'] ??
-                            item['available_time_id'] ??
-                            item['ID'];
                         final slotLabel =
                             ((item['day'] ?? item['Day'] ?? '')?.toString() ??
                                 '') +
@@ -457,6 +477,10 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                         );
                         if (confirm != true) return;
                         // call booking service after confirmation
+                        final availId =
+                            item['id'] ??
+                            item['available_time_id'] ??
+                            item['ID'];
                         final result = await BookingService.bookAvailableTime(
                           int.parse(availId.toString()),
                         );
