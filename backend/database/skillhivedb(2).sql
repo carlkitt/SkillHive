@@ -3,7 +3,11 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Sep 05, 2025 at 03:06 PM
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+-- Generation Time: Sep 03, 2025 at 05:11 PM
+========
+-- Generation Time: Sep 06, 2025 at 01:44 PM
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -69,8 +73,6 @@ CREATE TABLE `available_times` (
   `session_id` int(11) DEFAULT NULL,
   `day` varchar(20) NOT NULL,
   `time` varchar(20) NOT NULL,
-  `topic_title` varchar(255) NOT NULL DEFAULT '',
-  `topic_description` text NOT NULL DEFAULT '',
   `booked` int(11) DEFAULT 0,
   `capacity` int(11) NOT NULL,
   `ongoing` tinyint(1) DEFAULT 0,
@@ -82,15 +84,29 @@ CREATE TABLE `available_times` (
 -- Dumping data for table `available_times`
 --
 
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+INSERT INTO `available_times` (`id`, `user_id`, `session_id`, `day`, `time`, `booked`, `capacity`, `ongoing`, `created_at`, `updated_at`) VALUES
+(1, 4, 6, 'Monday', '09:00-10:00', 1, 4, 0, '2025-08-20 08:00:00', '2025-09-02 23:43:30'),
+(2, 4, 6, 'Wednesday', '14:00-15:00', 1, 4, 1, '2025-08-20 08:05:00', '2025-08-21 22:41:33'),
+(3, 5, 7, 'Tuesday', '10:00-11:00', 4, 3, 0, '2025-08-20 09:00:00', '2025-09-03 21:52:06'),
+(4, 5, NULL, 'Thursday', '16:00-17:00', 0, 5, 0, '2025-08-20 09:05:00', '2025-08-20 09:05:00'),
+(5, 6, 10, 'Monday', '18:00-19:00', 1, 2, 1, '2025-08-20 10:00:00', '2025-08-21 11:01:43'),
+(6, 6, 8, 'Friday', '08:00-09:00', 2, 3, 0, '2025-08-20 10:10:00', '2025-09-03 21:54:18'),
+(7, 7, 9, 'Saturday', '11:00-12:00', 4, 6, 0, '2025-08-20 11:00:00', '2025-09-03 21:50:06'),
+(8, 7, 9, 'Sunday', '13:00-14:00', 3, 4, 0, '2025-08-20 11:05:00', '2025-09-03 20:08:04');
+========
 INSERT INTO `available_times` (`id`, `user_id`, `session_id`, `day`, `time`, `topic_title`, `topic_description`, `booked`, `capacity`, `ongoing`, `created_at`, `updated_at`) VALUES
 (1, 4, 6, 'Monday', '09:00-10:00', 'Admin via test', 'OK', 2, 4, 0, '2025-08-20 08:00:00', '2025-09-05 17:58:50'),
 (2, 4, 6, 'Wednesday', '14:00-15:00', '', '', 1, 4, 1, '2025-08-20 08:05:00', '2025-08-21 22:41:33'),
 (3, 5, 7, 'Tuesday', '10:00-11:00', 'Java Data Types', 'Primitive data types are the simplest types in programming language.', 2, 3, 0, '2025-08-20 09:00:00', '2025-09-05 19:02:21'),
 (4, 5, NULL, 'Thursday', '16:00-17:00', '', '', 0, 5, 0, '2025-08-20 09:05:00', '2025-08-20 09:05:00'),
 (5, 6, 10, 'Monday', '18:00-19:00', '', '', 1, 2, 1, '2025-08-20 10:00:00', '2025-08-21 11:01:43'),
-(6, 6, 8, 'Friday', '08:00-09:00', '', '', 6, 3, 0, '2025-08-20 10:10:00', '2025-09-05 08:54:37'),
+(6, 6, 8, 'Friday', '08:00-09:00', '', '', 7, 3, 0, '2025-08-20 10:10:00', '2025-09-06 18:38:32'),
 (7, 7, 9, 'Saturday', '11:00-12:00', '', '', 5, 6, 0, '2025-08-20 11:00:00', '2025-09-05 09:44:24'),
-(8, 7, 9, 'Sunday', '13:00-14:00', '', '', 4, 4, 0, '2025-08-20 11:05:00', '2025-09-04 20:56:52');
+(8, 7, 9, 'Sunday', '13:00-14:00', '', '', 4, 4, 0, '2025-08-20 11:05:00', '2025-09-04 20:56:52'),
+(21, 6, 22, 'Monday', '05:00-06:00', 'sacfsa', 'evecwceg', 1, 5, 0, '2025-09-06 19:35:01', '2025-09-06 19:35:48'),
+(22, 6, 23, 'Tuesday', '03:00-04:30', 'basta', 'dayadun basta', 1, 5, 0, '2025-09-06 19:42:05', '2025-09-06 19:42:50');
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 -- --------------------------------------------------------
 
@@ -102,7 +118,7 @@ CREATE TABLE `bookings` (
   `id` int(11) NOT NULL,
   `available_time_id` int(11) NOT NULL,
   `user_id` varchar(20) NOT NULL,
-  `status` enum('pending','accepted','rejected') DEFAULT 'pending',
+  `status` enum('booked','cancelled') DEFAULT 'booked',
   `booked_at` datetime DEFAULT current_timestamp(),
   `session_id` int(11) DEFAULT NULL,
   `tutor_id` int(11) DEFAULT NULL,
@@ -113,21 +129,26 @@ CREATE TABLE `bookings` (
   `voucher_discount` decimal(10,2) DEFAULT NULL,
   `price_before` decimal(10,2) DEFAULT NULL,
   `price_after` decimal(10,2) DEFAULT NULL,
-  `voucher_used_at` datetime DEFAULT NULL,
-  `student_college` varchar(255) DEFAULT NULL,
-  `tutor_reason` text DEFAULT NULL,
-  `tutor_responded_at` datetime DEFAULT NULL
+  `voucher_used_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `bookings`
 --
 
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+INSERT INTO `bookings` (`id`, `available_time_id`, `user_id`, `status`, `booked_at`, `session_id`, `tutor_id`, `price_charged`, `voucher_inventory_id`, `voucher_item_id`, `voucher_code`, `voucher_discount`, `price_before`, `price_after`, `voucher_used_at`) VALUES
+(4, 1, '202300001', 'booked', '2025-09-02 23:43:30', 6, 4, 100.00, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+(13, 7, '202300001', 'booked', '2025-09-03 21:50:06', 9, 7, 100.00, NULL, NULL, NULL, NULL, 100.00, 100.00, '2025-09-03 21:50:06'),
+(14, 3, '202300001', 'booked', '2025-09-03 21:52:06', 7, 6, 90.00, 4, 4, 'SUMMER10', 10.00, 100.00, 90.00, '2025-09-03 21:52:06'),
+(15, 6, '202300001', 'booked', '2025-09-03 21:54:18', 8, 6, 90.00, 6, 21, 'VCHR0021', 10.00, 100.00, 90.00, '2025-09-03 21:54:18');
+========
 INSERT INTO `bookings` (`id`, `available_time_id`, `user_id`, `status`, `booked_at`, `session_id`, `tutor_id`, `price_charged`, `voucher_inventory_id`, `voucher_item_id`, `voucher_code`, `voucher_discount`, `price_before`, `price_after`, `voucher_used_at`, `student_college`, `tutor_reason`, `tutor_responded_at`) VALUES
 (19, 3, '202300001', 'pending', '2025-09-04 18:58:37', 7, 6, 90.00, 4, 4, 'SUMMER10', 10.00, 100.00, 90.00, '2025-09-04 18:58:37', NULL, NULL, NULL),
-(26, 6, '202300001', '', '2025-09-05 08:54:37', 8, 6, 90.00, 4, 4, 'SUMMER10', 10.00, 100.00, 90.00, '2025-09-05 08:54:37', NULL, NULL, NULL),
-(27, 7, '202300002', '', '2025-09-05 09:44:24', 9, 7, 90.00, 16, 19, 'VCHR0019', 10.00, 100.00, 90.00, '2025-09-05 09:44:24', NULL, NULL, NULL),
-(28, 3, '202300002', '', '2025-09-05 09:44:42', 7, 6, 90.00, 16, 19, 'VCHR0019', 10.00, 100.00, 90.00, '2025-09-05 09:44:42', NULL, NULL, NULL);
+(29, 6, '202300001', '', '2025-09-06 18:38:32', 8, 6, 90.00, 3, 19, 'VCHR0019', 10.00, 100.00, 90.00, '2025-09-06 18:38:32', NULL, NULL, NULL),
+(30, 21, '202300001', 'pending', '2025-09-06 19:35:47', 22, 6, 36.00, 6, 21, 'VCHR0021', 4.00, 40.00, 36.00, '2025-09-06 19:35:47', NULL, NULL, NULL),
+(31, 22, '202300001', 'pending', '2025-09-06 19:42:48', 23, 6, 18.00, 6, 21, 'VCHR0021', 2.00, 20.00, 18.00, '2025-09-06 19:42:48', NULL, NULL, NULL);
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 -- --------------------------------------------------------
 
@@ -304,7 +325,7 @@ INSERT INTO `feedback` (`id`, `user_id`, `helpful_count`, `rating`, `comment`, `
 (4, 15, 2, 5, 'Excellent — helped me pass my test!', '2025-08-02 05:39:36', 1, 6, 7),
 (5, 3, 3, 5, 'Great session — very clear explanations!', '2025-09-01 06:03:24', 1, 4, 6),
 (6, 15, 1, 4, 'Useful examples, would recommend.', '2025-08-29 06:03:24', 1, 4, 6),
-(7, 3, 1, 3, 'Good, but pacing was a little fast.', '2025-08-22 06:03:24', 0, 6, 7),
+(7, 3, 0, 3, 'Good, but pacing was a little fast.', '2025-08-22 06:03:24', 0, 6, 7),
 (8, 15, 2, 5, 'Excellent — helped me pass my test!', '2025-08-02 06:03:24', 1, 6, 7);
 
 -- --------------------------------------------------------
@@ -320,13 +341,16 @@ CREATE TABLE `feedback_helpful` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+========
 --
 -- Dumping data for table `feedback_helpful`
 --
 
 INSERT INTO `feedback_helpful` (`id`, `feedback_id`, `user_id`, `created_at`) VALUES
-(16, 7, 6, '2025-09-05 03:16:59');
+(17, 7, 6, '2025-09-05 15:51:09');
 
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 -- --------------------------------------------------------
 
 --
@@ -360,7 +384,7 @@ CREATE TABLE `gamification` (
 
 INSERT INTO `gamification` (`user_id`, `xp`, `points`, `level`) VALUES
 (2, 99, 9900, 3),
-(3, 100, 48540, 2),
+(3, 100, 48660, 2),
 (5, 4, 50000, 2),
 (6, 88, 100, 5),
 (15, 12, 10000000, 5);
@@ -448,13 +472,19 @@ INSERT INTO `messages` (`id`, `conversation_id`, `from_user_id`, `to_user_id`, `
 (56, 4, 3, 15, 'Hoy', 'text', NULL, '2025-08-21 17:49:07', NULL, NULL, 0),
 (57, 4, 15, 3, 'Alin', 'text', NULL, '2025-08-21 17:52:01', NULL, NULL, 0),
 (58, 5, 3, 6, 'jorgeee', 'text', NULL, '2025-08-22 01:00:48', NULL, NULL, 0),
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+(59, 6, 2, 6, 'Jorge may piso ka', 'text', NULL, '2025-09-01 21:48:33', NULL, NULL, 0);
+========
 (59, 6, 2, 6, 'Jorge may piso ka', 'text', NULL, '2025-09-01 21:48:33', NULL, NULL, 0),
 (60, 1, 2, 3, 'Hiii', 'text', NULL, '2025-09-05 08:55:43', NULL, NULL, 0),
 (61, 1, 2, 3, 'Gaalin na ikaw?', 'text', NULL, '2025-09-05 08:55:49', NULL, NULL, 0),
 (62, 1, 2, 3, 'Esemel', 'text', NULL, '2025-09-05 08:55:56', NULL, NULL, 0),
 (63, 1, 3, 2, 'check', 'text', NULL, '2025-09-05 09:43:22', NULL, NULL, 0),
 (64, 1, 2, 3, 'Renxh', 'text', NULL, '2025-09-05 09:43:27', NULL, NULL, 0),
-(65, 1, 2, 3, 'Shaha', 'text', NULL, '2025-09-05 09:43:34', NULL, NULL, 0);
+(65, 1, 2, 3, 'Shaha', 'text', NULL, '2025-09-05 09:43:34', NULL, NULL, 0),
+(66, 5, 6, 6, 'dasd', 'text', NULL, '2025-09-05 23:52:00', NULL, NULL, 0),
+(67, 5, 6, 6, 'daa', 'text', NULL, '2025-09-05 23:52:14', NULL, NULL, 0);
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 -- --------------------------------------------------------
 
@@ -479,14 +509,12 @@ CREATE TABLE `notifications` (
 --
 
 INSERT INTO `notifications` (`id`, `user_id`, `type`, `title`, `message`, `icon`, `is_read`, `created_at`, `related_id`) VALUES
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+(1, 4, 'Payment', 'Payment', 'Jong Paid', NULL, 0, '2025-08-13 09:58:49', 123111);
+========
 (1, 4, 'Payment', 'Payment', 'Jong Paid', NULL, 0, '2025-08-13 09:58:49', 123111),
-(2, 4, 'booking_request', 'New booking request', 'Admin User requested a session', NULL, 0, '2025-09-04 21:50:50', 21),
-(4, 6, 'booking_request', 'New booking request', 'jorge mirano requested a session', NULL, 1, '2025-09-04 22:50:38', 23),
-(5, 6, 'booking_request', 'New booking request', 'John Doe requested a session', NULL, 1, '2025-09-04 23:01:54', 24),
-(6, 6, 'booking_request', 'New booking request', 'John Doe requested a session', NULL, 1, '2025-09-05 08:42:56', 25),
-(7, 6, 'booking_request', 'New booking request', 'John Doe requested a session', NULL, 1, '2025-09-05 08:54:37', 26),
-(8, 7, 'booking_request', 'New booking request', 'Jane Doe requested a session', NULL, 0, '2025-09-05 09:44:24', 27),
-(9, 6, 'booking_request', 'New booking request', 'Jane Doe requested a session', NULL, 0, '2025-09-05 09:44:42', 28);
+(12, 6, 'booking_request', 'New booking request', 'John Doe requested a session', NULL, 0, '2025-09-06 19:42:53', 31);
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 -- --------------------------------------------------------
 
@@ -661,7 +689,8 @@ INSERT INTO `sessions` (`session_id`, `tutor_id`, `category_id`, `skill_tag`, `s
 (7, 6, 2, 'Java', '2025-08-16', '100', 'Java Fundamentals', 8, 4.5, 18),
 (8, 6, 3, 'SQL', '2025-08-17', '100', 'SQL and Database Development', 15, 4.7, 30),
 (9, 7, 4, 'PHP', '2025-08-18', '100', 'PHP Backend Development', 10, 2.5, 22),
-(10, 6, 4, 'Python', '2025-08-19', '120', 'Python for Data Science', 20, 4.9, 40);
+(10, 6, 4, 'Python', '2025-08-19', '120', 'Python for Data Science', 20, 4.9, 40),
+(23, 6, 1, 'saging', NULL, '20', 'babababa', 0, 0, 0);
 
 -- --------------------------------------------------------
 
@@ -847,7 +876,7 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`user_id`, `student_id_no`, `username`, `email`, `PASSWORD`, `full_name`, `role`, `STATUS`, `is_verified`, `apply_as_tutor`, `course`, `year_level`, `profile_pic_url`, `created_at`, `current_border`, `current_badge`, `college`) VALUES
-(2, '202300001', 'carl', 'johndoe@example.com', '$2b$10$WIFgv9Qqkd8cs89nzjL/6eSNOIbYXNnVWCtyhMc5CYmmqU3XHRtoy', 'John Doe', 'student', 'active', 1, 'n', 'BSIT', 3, 'assets/images/profile_icons/carl.jpg', '2025-07-01 10:00:00', 2, 3, 'CCS'),
+(2, '202300001', 'carl', 'johndoe@example.com', '$2b$10$WIFgv9Qqkd8cs89nzjL/6eSNOIbYXNnVWCtyhMc5CYmmqU3XHRtoy', 'John Doe', 'student', 'active', 1, 'n', 'BSIT', 3, 'assets/images/profile_icons/2.png', '2025-07-01 10:00:00', 2, 3, 'CCS'),
 (3, '202300002', 'baboy', 'janedoe@example.com', '$2b$10$nemoJfTmAe4V4O.UtMutvOCT1U8uiLR5.PDEGdKd7vDEFutRH9UwW', 'Jane Doe', 'student', 'active', 1, 'n', 'BSCS', 4, 'assets/images/profile_icons/3.jpg', '2025-07-02 11:30:00', 1, 3, 'CCS'),
 (4, '202300003', 'admin', 'admin@example.com', '@a121212', 'Admin User', 'tutor', 'active', 1, 'r', 'BSED', 0, 'assets/images/profile_icons/5.jpg', '2025-07-03 09:15:00', 0, 0, 'CCS'),
 (5, '202300004', 'haha', 'haha@example.com', '11111@a', 'haha hahahaha', 'tutor', 'inactive', 2, 'n', 'BSBA', 3, 'assets/images/profile_icons/4.jpg', '2025-07-04 08:45:00', 4, 7, 'CCS'),
@@ -879,22 +908,28 @@ CREATE TABLE `user_inventory` (
 
 INSERT INTO `user_inventory` (`inventory_id`, `user_id`, `item_id`, `owned_at`, `is_active`, `on_use`, `category`, `used_at`) VALUES
 (1, 2, 6, '2025-08-13 19:26:57', 1, '1', 'badge', NULL),
-(2, 2, 5, '2025-08-13 19:27:19', 1, '0', 'border', NULL),
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+(2, 2, 5, '2025-08-13 19:27:19', 1, '1', 'border', NULL),
 (3, 2, 19, '2025-08-13 19:49:45', 1, '1', 'voucher', NULL),
-(4, 2, 4, '2025-08-13 19:49:45', 1, '1', 'voucher', '2025-09-05 08:54:37'),
+(4, 2, 4, '2025-08-13 19:49:45', 1, '1', 'voucher', '2025-09-03 21:52:06'),
 (6, 2, 21, '2025-08-13 20:34:15', 1, '1', 'voucher', '2025-09-03 21:54:18'),
+========
+(2, 2, 5, '2025-08-13 19:27:19', 1, '0', 'border', NULL),
+(3, 2, 19, '2025-08-13 19:49:45', 1, '1', 'voucher', '2025-09-06 18:38:33'),
+(4, 2, 4, '2025-08-13 19:49:45', 1, '0', 'voucher', '2025-09-05 08:54:37'),
+(6, 2, 21, '2025-08-13 20:34:15', 1, '0', 'voucher', '2025-09-06 19:42:52'),
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 (7, 2, 3, '2025-08-13 20:34:17', 1, '0', 'badge', NULL),
-(8, 2, 20, '2025-08-13 21:14:50', 1, '1', 'border', NULL),
-(9, 3, 2, '2025-08-13 21:24:50', 1, '0', 'border', NULL),
-(10, 3, 11, '2025-08-13 21:25:00', 1, '1', 'border', NULL),
+(8, 2, 20, '2025-08-13 21:14:50', 1, '0', 'border', NULL),
+(9, 3, 2, '2025-08-13 21:24:50', 1, '1', 'border', NULL),
+(10, 3, 11, '2025-08-13 21:25:00', 1, '0', 'border', NULL),
 (11, 3, 3, '2025-08-13 21:25:01', 1, '1', 'badge', NULL),
 (12, 3, 18, '2025-08-13 21:25:05', 1, '0', 'badge', NULL),
 (13, 3, 18, '2025-08-13 21:25:06', 1, '0', 'badge', NULL),
 (14, 3, 4, '2025-08-13 21:25:09', 1, '0', 'voucher', NULL),
 (15, 3, 13, '2025-08-22 00:27:50', 1, '0', 'voucher', NULL),
-(16, 3, 19, '2025-08-22 00:27:55', 1, '0', 'voucher', '2025-09-05 09:44:42'),
-(17, 2, 2, '2025-08-22 14:27:03', 1, '0', 'border', NULL),
-(18, 3, 5, '2025-09-05 09:46:01', 1, '0', 'border', NULL);
+(16, 3, 19, '2025-08-22 00:27:55', 1, '0', 'voucher', NULL),
+(17, 2, 2, '2025-08-22 14:27:03', 1, '0', 'border', NULL);
 
 -- --------------------------------------------------------
 
@@ -926,13 +961,6 @@ CREATE TABLE `voucher_usage` (
   `applied_amount` decimal(10,2) DEFAULT NULL,
   `discount_type` enum('percent','fixed') DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data for table `voucher_usage`
---
-
-INSERT INTO `voucher_usage` (`usage_id`, `user_id`, `item_id`, `session_id`, `applied_at`, `booking_id`, `applied_amount`, `discount_type`) VALUES
-(8, 2, 4, 7, '2025-09-04 18:58:37', 19, 10.00, 'percent');
 
 --
 -- Indexes for dumped tables
@@ -971,8 +999,7 @@ ALTER TABLE `bookings`
   ADD KEY `idx_bookings_session` (`session_id`),
   ADD KEY `idx_bookings_tutor` (`tutor_id`),
   ADD KEY `idx_bookings_voucher_inventory_id` (`voucher_inventory_id`),
-  ADD KEY `idx_bookings_voucher_item_id` (`voucher_item_id`),
-  ADD KEY `idx_bookings_student_college` (`student_college`);
+  ADD KEY `idx_bookings_voucher_item_id` (`voucher_item_id`);
 
 --
 -- Indexes for table `categories`
@@ -1217,13 +1244,17 @@ ALTER TABLE `approval_shadow`
 -- AUTO_INCREMENT for table `available_times`
 --
 ALTER TABLE `available_times`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
 
 --
 -- AUTO_INCREMENT for table `bookings`
 --
 ALTER TABLE `bookings`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=29;
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
+========
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=32;
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 --
 -- AUTO_INCREMENT for table `categories`
@@ -1265,7 +1296,11 @@ ALTER TABLE `feedback`
 -- AUTO_INCREMENT for table `feedback_helpful`
 --
 ALTER TABLE `feedback_helpful`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+========
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 --
 -- AUTO_INCREMENT for table `files`
@@ -1277,13 +1312,21 @@ ALTER TABLE `files`
 -- AUTO_INCREMENT for table `messages`
 --
 ALTER TABLE `messages`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=66;
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=60;
+========
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=68;
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 --
 -- AUTO_INCREMENT for table `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+========
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 --
 -- AUTO_INCREMENT for table `official_students`
@@ -1325,7 +1368,7 @@ ALTER TABLE `rewards`
 -- AUTO_INCREMENT for table `sessions`
 --
 ALTER TABLE `sessions`
-  MODIFY `session_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+  MODIFY `session_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
 
 --
 -- AUTO_INCREMENT for table `session_attendance`
@@ -1367,7 +1410,7 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `user_inventory`
 --
 ALTER TABLE `user_inventory`
-  MODIFY `inventory_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
+  MODIFY `inventory_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
 
 --
 -- AUTO_INCREMENT for table `verification_requests`
@@ -1379,7 +1422,11 @@ ALTER TABLE `verification_requests`
 -- AUTO_INCREMENT for table `voucher_usage`
 --
 ALTER TABLE `voucher_usage`
-  MODIFY `usage_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=16;
+<<<<<<<< HEAD:backend/database/skillhivedb(2).sql
+  MODIFY `usage_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+========
+  MODIFY `usage_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
+>>>>>>>> 0c36458 (feat: Implement Create Session screen with two-step process for session management):database file/skillhivedb latest.sql
 
 --
 -- Constraints for dumped tables
