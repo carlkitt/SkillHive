@@ -6,6 +6,8 @@ class AvailableTime {
   final int booked;
   final int capacity;
   final bool ongoing;
+  final String topicTitle;
+  final String topicDescription;
 
   AvailableTime({
     this.id,
@@ -15,6 +17,8 @@ class AvailableTime {
     required this.booked,
     required this.capacity,
     required this.ongoing,
+    this.topicTitle = '',
+    this.topicDescription = '',
   });
 
   factory AvailableTime.fromMap(Map<String, dynamic> m) => AvailableTime(
@@ -32,5 +36,10 @@ class AvailableTime {
         (m['ongoing'] == 1 ||
             m['ongoing'] == true ||
             m['ongoing']?.toString() == '1'),
+    topicTitle: (m['topic_title'] ?? m['topicTitle'] ?? '').toString().trim(),
+    topicDescription:
+        (m['topic_description'] ?? m['topicDescription'] ?? '')
+            .toString()
+            .trim(),
   );
 }

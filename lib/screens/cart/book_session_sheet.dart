@@ -293,7 +293,7 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                             selectedIndex = i;
                           });
                         },
-                child: _timeSlotTile(slot, isSelected, isOngoing),
+                child: _timeSlotTile(context, slot, isSelected, isOngoing),
               );
             }),
           SizedBox(height: 18),
@@ -448,7 +448,12 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
   }
 }
 
-Widget _timeSlotTile(AvailableTime slot, bool isSelected, bool isOngoing) {
+Widget _timeSlotTile(
+  BuildContext context,
+  AvailableTime slot,
+  bool isSelected,
+  bool isOngoing,
+) {
   return Opacity(
     opacity: isOngoing ? 0.5 : 1.0,
     child: Container(
@@ -486,7 +491,79 @@ Widget _timeSlotTile(AvailableTime slot, bool isSelected, bool isOngoing) {
                     color: Colors.black87,
                   ),
                 ),
-                SizedBox(height: 2),
+                SizedBox(height: 6),
+                // show topic title pill + icon when available
+                if (slot.topicTitle.isNotEmpty ||
+                    slot.topicDescription.isNotEmpty)
+                  Row(
+                    children: [
+                      if (slot.topicTitle.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber[50],
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          constraints: BoxConstraints(maxWidth: 200),
+                          child: Text(
+                            slot.topicTitle,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.black87,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      IconButton(
+                        icon: Icon(
+                          Icons.lightbulb_outline,
+                          size: 18,
+                          color: Colors.amber[800],
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        onPressed: () {
+                          // show dialog with description using the provided BuildContext
+                          showDialog<void>(
+                            context: context,
+                            builder:
+                                (ctx) => AlertDialog(
+                                  title: Text(
+                                    slot.topicTitle.isNotEmpty
+                                        ? slot.topicTitle
+                                        : 'Topic',
+                                  ),
+                                  content: SingleChildScrollView(
+                                    child: Text(
+                                      slot.topicDescription.isNotEmpty
+                                          ? slot.topicDescription
+                                          : 'No description provided.',
+                                    ),
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(ctx).pop(),
+                                      child: const Text('Close'),
+                                    ),
+                                  ],
+                                ),
+                          );
+                        },
+                        tooltip: 'Topic',
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Text(
@@ -514,4 +591,12 @@ Widget _timeSlotTile(AvailableTime slot, bool isSelected, bool isOngoing) {
       ),
     ),
   );
+}
+
+// Helper to get a BuildContext for dialogs when needed inside pure functions.
+BuildContext navigatorKeyOverlayContext() {
+  // fallback to WidgetsBinding overlay context
+  final ctx = WidgetsBinding.instance.focusManager.primaryFocus?.context;
+  if (ctx != null) return ctx;
+  throw Exception('No valid BuildContext available to show dialog');
 }

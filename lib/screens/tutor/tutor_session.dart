@@ -17,6 +17,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:skillhive/services/booking_service.dart';
+import 'package:skillhive/models/available_time.dart';
+import 'package:skillhive/widgets/tutor/available_time_card.dart';
 
 class TutorSessionScreen extends StatefulWidget {
   final String sessionId;
@@ -36,11 +38,14 @@ class TutorSessionScreen extends StatefulWidget {
 
 class _TutorSessionScreenState extends State<TutorSessionScreen> {
   late Future<Map<String, dynamic>> _screenDataFuture;
+  // Future for available times for this session
+  Future<List<AvailableTime>>? _availableTimesFuture;
 
   @override
   void initState() {
     super.initState();
     _screenDataFuture = _fetchScreenData(widget.sessionId);
+    _availableTimesFuture = _fetchAvailableTimes(widget.sessionId);
   }
 
   Future<Map<String, dynamic>> _fetchScreenData(String sessionId) async {
@@ -140,6 +145,48 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
     }
 
     return {'sessionInfo': sessionInfo, 'tutor': tutor, 'feedbacks': feedbacks};
+  }
+
+  Future<List<AvailableTime>> _fetchAvailableTimes(String sessionId) async {
+    try {
+      final base = dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000';
+      final url = Uri.parse(
+        '$base/api/available-times?session_id=${sessionId}',
+      );
+      final resp = await http.get(url);
+      debugPrint(
+        'FETCH available-times response status=${resp.statusCode} body=${resp.body}',
+      );
+      if (resp.statusCode == 200) {
+        final body = json.decode(resp.body) as List<dynamic>;
+        // Debug: print each item's topic fields so we can verify mapping
+        for (final item in body.whereType<Map<String, dynamic>>()) {
+          try {
+            final tt =
+                (item['topic_title'] ?? item['topicTitle'] ?? '')
+                    .toString()
+                    .trim();
+            final td =
+                (item['topic_description'] ?? item['topicDescription'] ?? '')
+                    .toString()
+                    .trim();
+            debugPrint(
+              'available-time id=${item['id']} topic_title="$tt" topic_description="${td.substring(0, td.length > 60 ? 60 : td.length)}"',
+            );
+          } catch (e) {
+            debugPrint('available-time debug parse error: $e');
+          }
+        }
+        return body
+            .whereType<Map<String, dynamic>>()
+            .map((m) => AvailableTime.fromMap(m))
+            .toList();
+      }
+      return <AvailableTime>[];
+    } catch (e) {
+      debugPrint('Failed to fetch available times: $e');
+      return <AvailableTime>[];
+    }
   }
 
   Widget _buildBackIcon(BuildContext context) {
@@ -787,6 +834,87 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                               ],
                             ),
                           ),
+                        ),
+                      ),
+                      // Available times section — uses the shared AvailableTimeCard widget
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 8.0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Available Times',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            FutureBuilder<List<AvailableTime>>(
+                              future: _availableTimesFuture,
+                              builder: (context, snap) {
+                                if (snap.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const SizedBox(
+                                    height: 80,
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
+                                } else if (snap.hasError) {
+                                  return const Text(
+                                    'Failed to load available times',
+                                    style: TextStyle(color: Colors.red),
+                                  );
+                                }
+                                final list = snap.data ?? <AvailableTime>[];
+                                if (list.isEmpty)
+                                  return const Text(
+                                    'No available times',
+                                    style: TextStyle(color: Colors.black54),
+                                  );
+                                return ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: list.length,
+                                  separatorBuilder:
+                                      (_, __) => const SizedBox(height: 8),
+                                  itemBuilder: (context, idx) {
+                                    final slot = list[idx];
+                                    return AvailableTimeCard(
+                                      slot: slot,
+                                      onTap: () {
+                                        // Optionally open booking sheet when a slot is tapped — kept minimal
+                                      },
+                                      onDeleted: () {
+                                        // refresh the list after deletion
+                                        setState(
+                                          () =>
+                                              _availableTimesFuture =
+                                                  _fetchAvailableTimes(
+                                                    sessionInfo.id,
+                                                  ),
+                                        );
+                                      },
+                                      onUpdated: (updated) {
+                                        // refresh the list after update
+                                        setState(
+                                          () =>
+                                              _availableTimesFuture =
+                                                  _fetchAvailableTimes(
+                                                    sessionInfo.id,
+                                                  ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ],
