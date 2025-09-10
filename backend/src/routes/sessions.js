@@ -102,4 +102,44 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// POST / - create a new session
+router.post('/', async (req, res) => {
+  try {
+    const { title, skill_tag, category_id, tutor_id, price } = req.body || {};
+    if (!title || title.toString().trim() === '') {
+      return res.status(400).json({ error: 'Missing title' });
+    }
+
+    // Some DB exports store session_id without AUTO_INCREMENT. Compute a new id safely.
+    const nextRows = await query(pool, 'SELECT COALESCE(MAX(session_id), 0) + 1 AS nextId FROM sessions');
+    const nextId = nextRows && nextRows.length > 0 ? nextRows[0].nextId : 1;
+
+    const sql = 'INSERT INTO sessions (session_id, title, skill_tag, category_id, tutor_id, price, session_date, successful_sessions, rating, rating_count) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 0, 0)';
+    const params = [
+      nextId,
+      title.toString().trim(),
+      (skill_tag ?? null),
+      (category_id ?? null),
+      (tutor_id ?? null),
+      (price ?? null),
+    ];
+
+    const result = await query(pool, sql, params);
+    // Use computed nextId as the created id
+    const createdId = nextId;
+
+    // Return the created session (simple projection)
+    const rows = await query(
+      pool,
+      'SELECT s.session_id AS id, s.price, s.title, s.tutor_id, s.skill_tag, s.successful_sessions, s.rating, s.rating_count FROM sessions s WHERE s.session_id = ?',
+      [createdId]
+    );
+    if (!rows || rows.length === 0) return res.status(201).json({ id: createdId });
+    return res.status(201).json(rows[0]);
+  } catch (err) {
+    console.error('Error creating session', err && err.message ? err.message : err);
+    return res.status(500).json({ error: err && err.message ? err.message : 'Server error' });
+  }
+});
+
 module.exports = router;

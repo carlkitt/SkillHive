@@ -836,87 +836,8 @@ class _TutorSessionScreenState extends State<TutorSessionScreen> {
                           ),
                         ),
                       ),
-                      // Available times section — uses the shared AvailableTimeCard widget
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 8.0,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Available Times',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            FutureBuilder<List<AvailableTime>>(
-                              future: _availableTimesFuture,
-                              builder: (context, snap) {
-                                if (snap.connectionState ==
-                                    ConnectionState.waiting) {
-                                  return const SizedBox(
-                                    height: 80,
-                                    child: Center(
-                                      child: CircularProgressIndicator(),
-                                    ),
-                                  );
-                                } else if (snap.hasError) {
-                                  return const Text(
-                                    'Failed to load available times',
-                                    style: TextStyle(color: Colors.red),
-                                  );
-                                }
-                                final list = snap.data ?? <AvailableTime>[];
-                                if (list.isEmpty)
-                                  return const Text(
-                                    'No available times',
-                                    style: TextStyle(color: Colors.black54),
-                                  );
-                                return ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: list.length,
-                                  separatorBuilder:
-                                      (_, __) => const SizedBox(height: 8),
-                                  itemBuilder: (context, idx) {
-                                    final slot = list[idx];
-                                    return AvailableTimeCard(
-                                      slot: slot,
-                                      onTap: () {
-                                        // Optionally open booking sheet when a slot is tapped — kept minimal
-                                      },
-                                      onDeleted: () {
-                                        // refresh the list after deletion
-                                        setState(
-                                          () =>
-                                              _availableTimesFuture =
-                                                  _fetchAvailableTimes(
-                                                    sessionInfo.id,
-                                                  ),
-                                        );
-                                      },
-                                      onUpdated: (updated) {
-                                        // refresh the list after update
-                                        setState(
-                                          () =>
-                                              _availableTimesFuture =
-                                                  _fetchAvailableTimes(
-                                                    sessionInfo.id,
-                                                  ),
-                                        );
-                                      },
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
+                      // Available times section — removed (already shown in Request Session)
+                      SizedBox.shrink(),
                     ],
                   ),
                 ),

@@ -112,4 +112,68 @@ router.put('/available-times/:id', async (req, res) => {
   }
 });
 
+// POST /available-times  (create new available time)
+router.post('/available-times', async (req, res) => {
+  try {
+    const {
+      user_id,
+      session_id,
+      day,
+      time,
+      capacity,
+      topic_title,
+      topic_description,
+      ongoing,
+      booked,
+    } = req.body || {};
+
+    // Basic validation for required fields
+    if (!day || !time || (capacity === undefined || capacity === null) || !topic_title) {
+      return res.status(400).json({ error: 'Missing required fields: day, time, capacity, topic_title' });
+    }
+
+    // Compute next id when table doesn't use AUTO_INCREMENT
+    const [nextRows] = await pool.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM available_times');
+    const nextId = (nextRows && nextRows.length > 0) ? nextRows[0].nextId : 1;
+
+    const sql = `INSERT INTO available_times (id, user_id, session_id, day, time, booked, capacity, ongoing, topic_title, topic_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    const params = [
+      nextId,
+      (user_id ?? null),
+      (session_id ?? null),
+      day,
+      time,
+      (booked ?? 0),
+      (capacity ?? 0),
+      (ongoing ? 1 : 0),
+      (topic_title ?? ''),
+      (topic_description ?? ''),
+    ];
+
+    const [result] = await pool.query(sql, params);
+    // Return the created row (normalize names similar to GET)
+    const [rows] = await pool.query('SELECT id, session_id, user_id, day, time, booked, capacity, ongoing, topic_title, topic_description FROM available_times WHERE id = ?', [nextId]);
+    if (!rows || rows.length === 0) return res.status(201).json({ id: nextId });
+
+    const r = rows[0];
+    const mapped = {
+      id: r.id || r.ID || null,
+      session_id: r.session_id || r.SESSION_ID || null,
+      user_id: r.user_id || r.USER_ID || null,
+      day: r.day,
+      time: r.time,
+      booked: r.booked || 0,
+      capacity: r.capacity || 0,
+      ongoing: !!r.ongoing,
+      topic_title: r.topic_title || r.topicTitle || '',
+      topic_description: r.topic_description || r.topicDescription || '',
+    };
+
+    return res.status(201).json(mapped);
+  } catch (err) {
+    console.error('POST available_times error', err);
+    return res.status(500).json({ error: 'Insert failed' });
+  }
+});
+
 module.exports = router;

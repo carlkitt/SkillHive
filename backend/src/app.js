@@ -43,6 +43,7 @@ const featuredTutorsRoutes = require('./routes/featured_tutors');
 const leaderboardRoutes = require('./routes/leaderboard');
 const tutorBookingsRoutes = require('./routes/tutor_bookings');
 const notificationsRoutes = require('./routes/notifications');
+const categoriesRoutes = require('./routes/categories');
 
 // =======================
 // App Setup
@@ -99,6 +100,7 @@ app.use('/api/featured_tutors', featuredTutorsRoutes);
 app.use('/api/conversation', conversationRoutes);
 app.use('/api/message', messageRoutes);
 app.use('/api', availableTimeRoutes);
+app.use('/api/categories', categoriesRoutes);
 app.use('/api/bookings', bookingsRoutes);
 app.use('/api', tutorBookingsRoutes);
 app.use('/api/notifications', notificationsRoutes);

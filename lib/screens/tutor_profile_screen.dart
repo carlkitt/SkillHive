@@ -10,6 +10,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:skillhive/services/booking_service.dart';
+import 'package:skillhive/screens/create_session_screen.dart';
 
 /// TutorProfileScreen
 /// A feature-rich tutor profile screen that shows: header with avatar,
@@ -207,6 +208,10 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                               child: Text('Settings'),
                             ),
                             PopupMenuItem<String>(
+                              value: 'create',
+                              child: Text('Create Session'),
+                            ),
+                            PopupMenuItem<String>(
                               value: 'logout',
                               child: Text('Logout'),
                             ),
@@ -214,6 +219,16 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                         );
                         if (selected == 'logout') {
                           await _logout(context);
+                        } else if (selected == 'create') {
+                          // Navigate to Create Session screen
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CreateSessionScreen(),
+                            ),
+                          );
+                        } else if (selected == 'settings') {
+                          // existing settings handling can be implemented here
                         }
                       },
                     ),

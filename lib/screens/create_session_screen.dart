@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
 
 // Create Session screen (two-step):
 // Step 1: Enter Title, Tag and select Category.
@@ -65,9 +66,15 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
           }
         }
         if (list.isNotEmpty) setState(() => _categories = list);
+      } else {
+        debugPrint(
+          'fetchCategories: non-200 status ${resp.statusCode} body=${resp.body}',
+        );
       }
-    } catch (_) {
-      // ignore - categories remain empty
+    } catch (e, st) {
+      // Log error to help debug why categories aren't loaded (e.g. missing .env or network)
+      debugPrint('fetchCategories failed: $e');
+      debugPrint(st.toString());
     } finally {
       setState(() => _loadingCategories = false);
     }
@@ -515,21 +522,17 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
           final sVal = resp?['session_id'] ?? resp?['sessionId'];
           if (sVal != null) item.sessionId = _toInt(sVal);
         });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Saved')));
+        // Use top notification instead of bottom Snackbar for saved confirmation
+        _showTopNotification('Saved', success: true);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Saved locally; could not persist to server'),
-          ),
+        _showTopNotification(
+          'Saved locally; could not persist to server',
+          success: false,
         );
       }
     } catch (e) {
-      // network failure - leave optimistic data but inform the user
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Save failed: ${e.toString()}')));
+      // network failure - leave optimistic data but inform the user with top notification
+      _showTopNotification('Save failed: ${e.toString()}', success: false);
     }
   }
 
@@ -576,6 +579,72 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
     } catch (_) {
       return null;
     }
+  }
+
+  // Show a brief top notification card using an OverlayEntry
+  void _showTopNotification(String message, {bool success = true}) {
+    final overlay = Overlay.of(context);
+    if (overlay == null) return;
+
+    late OverlayEntry overlayEntry;
+    overlayEntry = OverlayEntry(
+      builder: (ctx) {
+        final topPadding = MediaQuery.of(ctx).padding.top + 8.0;
+        return Positioned(
+          top: topPadding,
+          left: 12,
+          right: 12,
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: success ? Colors.green[700] : Colors.red[700],
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black26, blurRadius: 8),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      try {
+                        overlayEntry.remove();
+                      } catch (_) {}
+                    },
+                    icon: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    overlay.insert(overlayEntry);
+    // auto-dismiss after a short duration
+    Timer(const Duration(milliseconds: 2800), () {
+      try {
+        overlayEntry.remove();
+      } catch (_) {}
+    });
   }
 
   // POST helper
@@ -718,9 +787,8 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
         const SnackBar(content: Text('Some items could not be saved.')),
       );
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('All items saved')));
+      // Show a top notification instead of bottom Snackbar when create succeeds
+      _showTopNotification('All items saved', success: true);
       // proceed to next stage if needed
     }
   }
@@ -870,10 +938,14 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           width: double.infinity,
           child: Row(
-            children: const [
-              Icon(Icons.arrow_back, color: Colors.black),
-              SizedBox(width: 8),
-              Text(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.black),
+                onPressed: () => Navigator.of(context).pop(),
+                tooltip: 'Back',
+              ),
+              const SizedBox(width: 8),
+              const Text(
                 'Set Up Available Times',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
@@ -977,21 +1049,46 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
                           ),
                         ),
                       )
-                      : DropdownButton<String>(
-                        isExpanded: true,
-                        value: _selectedCategory,
-                        hint: const Text('Select category'),
-                        items:
-                            _categories
-                                .map(
-                                  (c) => DropdownMenuItem<String>(
-                                    value: c['id']?.toString(),
-                                    child: Text(c['name']?.toString() ?? ''),
+                      // If categories list is empty show a helpful message so area is visible
+                      : (_categories.isEmpty
+                          ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12.0),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'No categories available',
+                                    style: TextStyle(color: Colors.black54),
                                   ),
-                                )
-                                .toList(),
-                        onChanged: (v) => setState(() => _selectedCategory = v),
-                      ),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    // re-try loading categories
+                                    _fetchCategories();
+                                  },
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          )
+                          : DropdownButton<String>(
+                            isExpanded: true,
+                            value: _selectedCategory,
+                            hint: const Text('Select category'),
+                            items:
+                                _categories
+                                    .map(
+                                      (c) => DropdownMenuItem<String>(
+                                        value: c['id']?.toString(),
+                                        child: Text(
+                                          c['name']?.toString() ?? '',
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged:
+                                (v) => setState(() => _selectedCategory = v),
+                          )),
             ),
           ),
         ),
@@ -1007,10 +1104,14 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           width: double.infinity,
           child: Row(
-            children: const [
-              Icon(Icons.arrow_back, color: Colors.black),
-              SizedBox(width: 8),
-              Text(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.black),
+                onPressed: () => setState(() => _secondStep = false),
+                tooltip: 'Back',
+              ),
+              const SizedBox(width: 8),
+              const Text(
                 'Create Session',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
@@ -1055,7 +1156,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen>
                   ),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    child: Text('Next'),
+                    child: Text('Create'),
                   ),
                 ),
               ],
