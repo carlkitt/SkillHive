@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:skillhive/providers/notification_count_provider.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({Key? key}) : super(key: key);
@@ -126,24 +127,32 @@ class _SearchScreenState extends State<SearchScreen> {
                     future: _headerUrlsFuture,
                     builder: (context, snap) {
                       final urls = snap.data ?? {};
-                      return AppHeader(
-                        searchController: _searchController,
-                        isSearchScreen: true, // Writable search bar
-                        onCartTap: () {
-                          Navigator.pushNamed(context, '/hivecart');
+                      return ValueListenableBuilder<String?>(
+                        valueListenable: ProfileNotifier.profilePic,
+                        builder: (ctx, pic, _) {
+                          final effectiveProfile =
+                              (pic != null && pic.isNotEmpty)
+                                  ? pic
+                                  : (urls['profileUrl']?.isNotEmpty == true
+                                      ? urls['profileUrl']
+                                      : learnerProfilePicture);
+                          return AppHeader(
+                            searchController: _searchController,
+                            isSearchScreen: true, // Writable search bar
+                            onCartTap: () {
+                              Navigator.pushNamed(context, '/hivecart');
+                            },
+                            profileUrl: effectiveProfile,
+                            borderUrl:
+                                urls['borderUrl']?.isNotEmpty == true
+                                    ? urls['borderUrl']
+                                    : learnerProfileBorder,
+                            badgeUrl:
+                                urls['badgeUrl']?.isNotEmpty == true
+                                    ? urls['badgeUrl']
+                                    : learnerBadge,
+                          );
                         },
-                        profileUrl:
-                            urls['profileUrl']?.isNotEmpty == true
-                                ? urls['profileUrl']
-                                : learnerProfilePicture,
-                        borderUrl:
-                            urls['borderUrl']?.isNotEmpty == true
-                                ? urls['borderUrl']
-                                : learnerProfileBorder,
-                        badgeUrl:
-                            urls['badgeUrl']?.isNotEmpty == true
-                                ? urls['badgeUrl']
-                                : learnerBadge,
                       );
                     },
                   ),

@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:skillhive/services/booking_service.dart';
 import 'package:skillhive/screens/create_session_screen.dart';
+import 'package:skillhive/screens/category/recommend_category_screen.dart';
 
 /// TutorProfileScreen
 /// A feature-rich tutor profile screen that shows: header with avatar,
@@ -212,6 +213,10 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                               child: Text('Create Session'),
                             ),
                             PopupMenuItem<String>(
+                              value: 'recommend',
+                              child: Text('Recommend Category'),
+                            ),
+                            PopupMenuItem<String>(
                               value: 'logout',
                               child: Text('Logout'),
                             ),
@@ -225,6 +230,14 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                             context,
                             MaterialPageRoute(
                               builder: (_) => const CreateSessionScreen(),
+                            ),
+                          );
+                        } else if (selected == 'recommend') {
+                          // Navigate to Recommend Category screen
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RecommendCategoryScreen(),
                             ),
                           );
                         } else if (selected == 'settings') {

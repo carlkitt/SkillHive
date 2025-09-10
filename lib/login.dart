@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 Future<String?> getInitialRoute() async {
   final prefs = await SharedPreferences.getInstance();
@@ -345,6 +346,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ]);
           if (profileUrl.isNotEmpty)
             await prefs.setString('profile_pic_url', profileUrl);
+          // Notify global listeners about the current user's profile picture
+          try {
+            if (profileUrl.isNotEmpty) ProfileNotifier.notify(profileUrl);
+          } catch (_) {}
 
           final courseVal = read(['course']);
           if (courseVal.isNotEmpty) await prefs.setString('course', courseVal);
@@ -452,6 +457,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     userMap['profile_pic_url'] ??
                     userMap['profile_pic'],
               );
+              // After fetching and persisting profile pic, notify listeners so UI updates
+              try {
+                final saved = prefs.getString('profile_pic_url');
+                if (saved != null && saved.isNotEmpty)
+                  ProfileNotifier.notify(saved);
+              } catch (_) {}
               if ((userMap['role'] ?? '').toString().toLowerCase().contains(
                 'tutor',
               )) {

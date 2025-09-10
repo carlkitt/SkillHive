@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skillhive/widgets/remote_asset.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 class UserProfileSection extends StatelessWidget {
   const UserProfileSection({Key? key}) : super(key: key);
@@ -68,15 +69,24 @@ class UserProfileSection extends StatelessWidget {
                         radius: 25,
                         backgroundColor: Colors.yellow,
                         child: ClipOval(
-                          child: RemoteAsset(
-                            profilePicUrl ??
-                                'assets/images/mainpage_pictures/profile_pic.png',
-                            backendBase:
-                                dotenv.env['API_BASE_URL'] ??
-                                'http://localhost:3000',
-                            width: 50,
-                            height: 50,
-                            fit: BoxFit.cover,
+                          child: ValueListenableBuilder<String?>(
+                            valueListenable: ProfileNotifier.profilePic,
+                            builder: (ctx, pic, _) {
+                              final effective =
+                                  (pic != null && pic.isNotEmpty)
+                                      ? pic
+                                      : (profilePicUrl ??
+                                          'assets/images/mainpage_pictures/profile_pic.png');
+                              return RemoteAsset(
+                                effective,
+                                backendBase:
+                                    dotenv.env['API_BASE_URL'] ??
+                                    'http://localhost:3000',
+                                width: 50,
+                                height: 50,
+                                fit: BoxFit.cover,
+                              );
+                            },
                           ),
                         ),
                       ),

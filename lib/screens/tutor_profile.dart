@@ -6,6 +6,8 @@ import 'package:skillhive/data/learner_profile.dart';
 import 'package:skillhive/screens/tutor/tutor_session.dart';
 // tutor_session import removed because skills/cards were disabled
 import 'package:skillhive/widgets/remote_asset.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TutorProfileScreen extends StatefulWidget {
   final int tutorId;
@@ -398,13 +400,49 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
 
                 return Column(
                   children: [
-                    _buildAvatar(
-                      prof['value'] ?? '',
-                      prof['isNetwork'] == true,
-                      border['value'] ?? '',
-                      border['isNetwork'] == true,
-                      badge['value'] ?? '',
-                      badge['isNetwork'] == true,
+                    // If this tutor profile belongs to the logged-in user, prefer
+                    // the globally-notified avatar so changes appear instantly.
+                    FutureBuilder<String?>(
+                      future: SharedPreferences.getInstance().then(
+                        (p) => p.getString('user_id'),
+                      ),
+                      builder: (ctx, sp) {
+                        final currentUserId = sp.data?.toString() ?? '';
+                        final shownId =
+                            (t['user_id'] ?? t['id'] ?? '').toString();
+                        final isCurrent =
+                            currentUserId.isNotEmpty &&
+                            shownId.isNotEmpty &&
+                            currentUserId == shownId;
+                        if (isCurrent) {
+                          return ValueListenableBuilder<String?>(
+                            valueListenable: ProfileNotifier.profilePic,
+                            builder: (ctx2, pic, _) {
+                              final imagePath =
+                                  (pic != null && pic.isNotEmpty)
+                                      ? pic
+                                      : (prof['value'] ??
+                                          'assets/images/mainpage_pictures/profile_pic.png');
+                              return _buildAvatar(
+                                imagePath,
+                                prof['isNetwork'] == true,
+                                border['value'] ?? '',
+                                border['isNetwork'] == true,
+                                badge['value'] ?? '',
+                                badge['isNetwork'] == true,
+                              );
+                            },
+                          );
+                        }
+                        return _buildAvatar(
+                          prof['value'] ?? '',
+                          prof['isNetwork'] == true,
+                          border['value'] ?? '',
+                          border['isNetwork'] == true,
+                          badge['value'] ?? '',
+                          badge['isNetwork'] == true,
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     Text(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 import '_messenger_screen.dart';
 
 class AddFriendScreen extends StatefulWidget {
@@ -204,13 +205,45 @@ class _AddFriendScreenState extends State<AddFriendScreen> {
                     (r['full_name'] ?? r['username'] ?? 'User').toString();
                 final subtitle = r['username']?.toString() ?? '';
                 return ListTile(
-                  leading: CircleAvatar(
-                    backgroundImage:
-                        r['profile_pic_url'] != null &&
-                                r['profile_pic_url'].toString().isNotEmpty
-                            ? NetworkImage(r['profile_pic_url'].toString())
-                                as ImageProvider
-                            : null,
+                  leading: FutureBuilder<String?>(
+                    future: SharedPreferences.getInstance().then(
+                      (p) => p.getString('user_id'),
+                    ),
+                    builder: (ctx, sp) {
+                      final currentUserId = sp.data?.toString() ?? '';
+                      final uid = (r['user_id'] ?? r['id']).toString();
+                      if (currentUserId.isNotEmpty && uid == currentUserId) {
+                        return ValueListenableBuilder<String?>(
+                          valueListenable: ProfileNotifier.profilePic,
+                          builder: (c, pic, _) {
+                            if (pic != null && pic.isNotEmpty) {
+                              return CircleAvatar(
+                                backgroundImage: NetworkImage(pic),
+                              );
+                            }
+                            if (r['profile_pic_url'] != null &&
+                                r['profile_pic_url'].toString().isNotEmpty) {
+                              return CircleAvatar(
+                                backgroundImage: NetworkImage(
+                                  r['profile_pic_url'].toString(),
+                                ),
+                              );
+                            }
+                            return const CircleAvatar();
+                          },
+                        );
+                      }
+                      // Other user: keep original behavior
+                      if (r['profile_pic_url'] != null &&
+                          r['profile_pic_url'].toString().isNotEmpty) {
+                        return CircleAvatar(
+                          backgroundImage: NetworkImage(
+                            r['profile_pic_url'].toString(),
+                          ),
+                        );
+                      }
+                      return const CircleAvatar();
+                    },
                   ),
                   title: Text(name),
                   subtitle: Text(

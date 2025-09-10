@@ -15,6 +15,7 @@ import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add th
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/widgets/remote_asset.dart';
 import 'package:skillhive/screens/profile/edit_profile_screen.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -240,13 +241,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 backendBase: dotenv.env['API_BASE_URL'] ?? '',
                               ),
                             ),
-                            // Profile picture
+                            // Profile picture — listen to ProfileNotifier so the image
+                            // updates instantly when the user uploads a new avatar.
                             ClipOval(
-                              child: Builder(
-                                builder: (ctx) {
-                                  final norm = _normalizeImage(
-                                    stats['profile_pic_url'],
-                                  );
+                              child: ValueListenableBuilder<String?>(
+                                valueListenable: ProfileNotifier.profilePic,
+                                builder: (ctx, notifiedPic, _) {
+                                  final source =
+                                      (notifiedPic != null &&
+                                              notifiedPic.isNotEmpty)
+                                          ? notifiedPic
+                                          : (stats['profile_pic_url'] ?? '');
+                                  final norm = _normalizeImage(source);
                                   final val = norm['value']?.toString() ?? '';
                                   if (val.isNotEmpty) {
                                     return RemoteAsset(
@@ -364,41 +370,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // --- Payment Button Example ---
-                  Center(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pushNamed(context, '/payment');
-                      },
-                      icon: Icon(Icons.payment, color: Colors.white),
-                      label: Text(
-                        'Pay Tutor',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.amber[700],
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 12,
-                        ),
-                        textStyle: TextStyle(fontSize: 16),
-                      ),
-                    ),
-                  ),
+                  // Payment and tutor preview buttons removed
                   const SizedBox(height: 16),
-                  // Button to open Tutor Profile Preview
-                  Center(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        // Use the preview route created in main.dart
-                        Navigator.pushNamed(context, '/tutor_profile_preview');
-                      },
-                      icon: const Icon(Icons.person_outline),
-                      label: const Text('View Tutor Profile'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // --- End Payment Button Example ---
                   GestureDetector(
                     onTap: () {
                       Navigator.push(

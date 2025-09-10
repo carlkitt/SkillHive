@@ -5,6 +5,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/screens/tutor_profile.dart';
 import 'package:skillhive/screens/category/category_screen.dart';
 import 'package:skillhive/widgets/remote_asset.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class CategorySection extends StatefulWidget {
   final VoidCallback? onCategoryTap;
@@ -337,6 +339,7 @@ class _CategorySectionState extends State<CategorySection> {
                     itemBuilder: (context, index) {
                       final tutor = tutors[index];
                       return _buildTutorCard(
+                        (tutor['id'] ?? '').toString(),
                         tutor['name'] ?? 'Unknown',
                         tutor['category'] ?? 'General',
                         tutor['image'] ??
@@ -386,6 +389,7 @@ class _CategorySectionState extends State<CategorySection> {
   }
 
   Widget _buildTutorCard(
+    String id,
     String name,
     String category,
     String imagePath,
@@ -424,21 +428,65 @@ class _CategorySectionState extends State<CategorySection> {
                           fit: BoxFit.cover,
                         ),
                       ),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(40),
-                      child: SizedBox(
-                        width: 80,
-                        height: 80,
-                        child: RemoteAsset(
-                          imagePath,
-                          backendBase:
-                              dotenv.env['API_BASE_URL'] ??
-                              'http://localhost:3000',
-                          width: 80,
-                          height: 80,
-                          fit: BoxFit.cover,
-                        ),
+                    // If this tile corresponds to the logged-in user, prefer the
+                    // globally-notified profile pic so updates appear instantly.
+                    FutureBuilder<String?>(
+                      future: SharedPreferences.getInstance().then(
+                        (p) => p.getString('user_id'),
                       ),
+                      builder: (ctx, sp) {
+                        final currentUserId = sp.data?.toString() ?? '';
+                        final tileId = id;
+                        final isCurrent =
+                            currentUserId.isNotEmpty &&
+                            tileId.isNotEmpty &&
+                            currentUserId == tileId;
+                        final imageWidget = ClipRRect(
+                          borderRadius: BorderRadius.circular(40),
+                          child: SizedBox(
+                            width: 80,
+                            height: 80,
+                            child: RemoteAsset(
+                              imagePath,
+                              backendBase:
+                                  dotenv.env['API_BASE_URL'] ??
+                                  'http://localhost:3000',
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        );
+
+                        if (!isCurrent) return imageWidget;
+
+                        // current user: listen to ProfileNotifier for instant updates
+                        return ValueListenableBuilder<String?>(
+                          valueListenable: ProfileNotifier.profilePic,
+                          builder: (c, pic, _) {
+                            final effective =
+                                (pic != null && pic.isNotEmpty)
+                                    ? pic
+                                    : imagePath;
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(40),
+                              child: SizedBox(
+                                width: 80,
+                                height: 80,
+                                child: RemoteAsset(
+                                  effective,
+                                  backendBase:
+                                      dotenv.env['API_BASE_URL'] ??
+                                      'http://localhost:3000',
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
                     ),
                     if (badgePath.isNotEmpty)
                       Positioned(

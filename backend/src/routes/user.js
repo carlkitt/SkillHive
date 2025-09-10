@@ -4,6 +4,20 @@ const users = require('../models/user');
 const jwt = require('jsonwebtoken');
 const { query, pool } = require('../utils/mysqlQuery');
 const JWT_SECRET = require('../config/secret');
+const multer = require('multer');
+const fs = require('fs').promises;
+const path = require('path');
+
+// Multer memory storage — we write files ourselves after validating username
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  fileFilter: (req, file, cb) => {
+    const allowed = ['image/jpeg', 'image/png', 'image/jpg'];
+    if (allowed.includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Only jpg, jpeg and png files are allowed'));
+  },
+});
 
 // GET /api/user - return all users
 router.get('/', async (req, res) => {
@@ -55,6 +69,8 @@ router.get('/:id', async (req, res) => {
     normalized.profile_border_url = (user.profile_border_url || user.profile_border || '').toString();
     // Map current_badge or badge_url to badge_url
     normalized.badge_url = (user.badge_url || user.current_badge || user.badge || '').toString();
+    // Normalize contact number (support legacy column names)
+    normalized.contact_number = (user.contact_number || user.contact_num || user.contact || '').toString();
 
     // Return consistent object wrapper
     res.json({ user: normalized });
@@ -130,13 +146,28 @@ router.patch('/:id', async (req, res) => {
     return res.status(403).json({ error: 'Forbidden: can only update own profile' });
   }
 
-  const allowed = ['username', 'email', 'contact_num', 'full_name', 'profile_pic_url'];
+  // Accept both new 'contact_number' and legacy 'contact_num' keys from clients
+  // Map incoming keys to actual DB column names to avoid duplicate/invalid assignments
+  const keyToColumn = {
+    username: 'username',
+    email: 'email',
+    contact_number: 'contact_number',
+    contact_num: 'contact_number', // legacy -> map to new column
+    contact: 'contact_number',     // even older/other shape
+    full_name: 'full_name',
+    profile_pic_url: 'profile_pic_url',
+  };
+
   const updates = [];
   const params = [];
-  for (const k of allowed) {
-    if (req.body && Object.prototype.hasOwnProperty.call(req.body, k)) {
-      updates.push(`${k} = ?`);
-      params.push(req.body[k]);
+  const seenColumns = new Set();
+  for (const key of Object.keys(keyToColumn)) {
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, key)) {
+      const col = keyToColumn[key];
+      if (seenColumns.has(col)) continue; // don't add same column twice
+      updates.push(`${col} = ?`);
+      params.push(req.body[key]);
+      seenColumns.add(col);
     }
   }
 
@@ -150,6 +181,69 @@ router.patch('/:id', async (req, res) => {
   } catch (err) {
     console.error('Error updating user profile:', err && err.message ? err.message : err);
     return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/user/:id/avatar - upload profile picture (authenticated)
+router.post('/:id/avatar', upload.single('avatar'), async (req, res) => {
+  console.log('[Avatar] received request:', req.method, req.originalUrl);
+  const auth = req.headers.authorization;
+  if (!auth) return res.status(401).json({ error: 'Missing token' });
+
+  let payload;
+  try {
+    const token = auth.split(' ')[1];
+    payload = jwt.verify(token, JWT_SECRET);
+  } catch (err) {
+    console.error('Avatar upload jwt verify error:', err && err.message ? err.message : err);
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+
+  const { id } = req.params;
+  const callingUserId = payload.userId && payload.userId.toString ? payload.userId.toString() : String(payload.userId);
+  if (!callingUserId || callingUserId !== id.toString()) {
+    return res.status(403).json({ error: 'Forbidden: can only upload own avatar' });
+  }
+
+  if (!req.file || !req.file.buffer) {
+    return res.status(400).json({ error: 'No file uploaded' });
+  }
+
+  try {
+    // Fetch user to get username
+    const user = await users.getUserById(id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const usernameRaw = (user.username || user.user_id || `user_${id}`).toString();
+    const username = usernameRaw.replace(/[^a-z0-9_\-]/gi, '_').toLowerCase();
+
+    // Determine extension from original filename or mimetype
+    const orig = req.file.originalname || '';
+    let ext = path.extname(orig).toLowerCase();
+    if (!ext) {
+      // fallback based on mimetype
+      if (req.file.mimetype === 'image/png') ext = '.png';
+      else if (req.file.mimetype === 'image/jpeg' || req.file.mimetype === 'image/jpg') ext = '.jpg';
+      else ext = '.jpg';
+    }
+
+    const filename = `${username}${ext}`;
+    const destDir = path.join(__dirname, '..', 'assets', 'images', 'profile_icons');
+    const destPath = path.join(destDir, filename);
+
+    // Ensure dest folder exists
+    await fs.mkdir(destDir, { recursive: true });
+    // Write file
+    await fs.writeFile(destPath, req.file.buffer);
+
+    // Save URL in DB (serve static files from /assets)
+    const url = `/assets/images/profile_icons/${filename}`;
+    await query(pool, 'UPDATE users SET profile_pic_url = ? WHERE user_id = ?', [url, id]);
+
+    return res.json({ ok: true, url });
+  } catch (err) {
+    console.error('Error saving avatar:', err && err.message ? err.message : err);
+    return res.status(500).json({ error: 'Server error saving file' });
   }
 });
 

@@ -9,6 +9,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'message_bus.dart';
 import 'add_friend_screen.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 // Safely read API_BASE_URL from dotenv; in tests flutter_dotenv may not be
 // initialized which would throw. Use this helper to return '' when not set.
@@ -89,6 +90,12 @@ class _MessengerScreenState extends State<MessengerScreen> {
         await _handleAuthFailure();
         return;
       }
+      // Initialize global profile notifier with stored profile_pic_url so
+      // UI parts listening to it update immediately when messenger opens.
+      try {
+        final pic = prefs.getString('profile_pic_url');
+        if (pic != null && pic.isNotEmpty) ProfileNotifier.notify(pic);
+      } catch (_) {}
     } catch (_) {
       // if prefs can't be read, treat as unauthenticated
       await _handleAuthFailure();

@@ -44,6 +44,7 @@ const leaderboardRoutes = require('./routes/leaderboard');
 const tutorBookingsRoutes = require('./routes/tutor_bookings');
 const notificationsRoutes = require('./routes/notifications');
 const categoriesRoutes = require('./routes/categories');
+const recommendedCategoriesRoutes = require('./routes/recommended_categories');
 
 // =======================
 // App Setup
@@ -82,28 +83,59 @@ app.use((req, res, next) => {
 
 // =======================
 // Routes
-app.use('/api/sessions', sessionsRoutes);
-app.use('/api/registrations', registrationsRoutes);
-app.use('/api/paymongo', paymongoRoutes);
-app.use('/api/inventory', inventoryRoutes);
-app.use('/api/tutors', tutorsRoutes);
-app.use('/api/leaderboard', leaderboardRoutes);
+function mountRoute(basePath, routeModuleOrPath, name) {
+    // If a string path is provided, require it lazily
+    let routeModule = routeModuleOrPath;
+    try {
+        if (typeof routeModuleOrPath === 'string') {
+            routeModule = require(routeModuleOrPath);
+        }
+    } catch (e) {
+        console.error(`Failed to require route ${name} at ${routeModuleOrPath}:`, e && e.message ? e.message : e);
+        throw e;
+    }
+
+    if (!routeModule) {
+        console.error(`No module provided for route ${name} at ${basePath}`);
+        throw new TypeError(`Missing route module for ${name}`);
+    }
+    // Support CommonJS default export shape { default: router }
+    let routerToUse = routeModule;
+    if (routerToUse && routerToUse.default) routerToUse = routerToUse.default;
+
+    const isRouterLike = typeof routerToUse === 'function' || (routerToUse && (Array.isArray(routerToUse.stack) || typeof routerToUse.handle === 'function'));
+    if (!isRouterLike) {
+        console.error(`Invalid router for ${name} at ${basePath}. Type:`, typeof routerToUse, 'Value:', routerToUse);
+        throw new TypeError(`Router.use() requires a middleware/router function but got ${typeof routerToUse} for ${name}`);
+    }
+    app.use(basePath, routerToUse);
+    console.log(`Mounted route ${name} -> ${basePath}`);
+}
+
+// Mount routes lazily to avoid circular require issues
+mountRoute('/api/sessions', './routes/sessions', 'sessionsRoutes');
+mountRoute('/api/registrations', './routes/registrations', 'registrationsRoutes');
+mountRoute('/api/paymongo', './routes/paymongo', 'paymongoRoutes');
+mountRoute('/api/inventory', './routes/inventory', 'inventoryRoutes');
+mountRoute('/api/tutors', './routes/tutors', 'tutorsRoutes');
+mountRoute('/api/leaderboard', './routes/leaderboard', 'leaderboardRoutes');
 // =======================
-app.use('/api', authRoutes);
-app.use('/api', protectedRoutes);
-app.use('/api/shop', shopRoutes);
-app.use('/api/user', userRoutes);
-app.use('/api/user', pointsRoutes);
-//app.use('/api', availableTimeRoutes);
-app.use('/api/feedback', feedbackRoutes);
-app.use('/api/featured_tutors', featuredTutorsRoutes);
-app.use('/api/conversation', conversationRoutes);
-app.use('/api/message', messageRoutes);
-app.use('/api', availableTimeRoutes);
-app.use('/api/categories', categoriesRoutes);
-app.use('/api/bookings', bookingsRoutes);
-app.use('/api', tutorBookingsRoutes);
-app.use('/api/notifications', notificationsRoutes);
+mountRoute('/api', './routes/auth', 'authRoutes');
+mountRoute('/api', './routes/protected', 'protectedRoutes');
+mountRoute('/api/shop', './routes/shop', 'shopRoutes');
+mountRoute('/api/user', './routes/user', 'userRoutes');
+mountRoute('/api/user', './routes/points', 'pointsRoutes');
+//mountRoute('/api', availableTimeRoutes, 'availableTimeRoutes');
+mountRoute('/api/feedback', './routes/feedback', 'feedbackRoutes');
+mountRoute('/api/featured_tutors', './routes/featured_tutors', 'featuredTutorsRoutes');
+mountRoute('/api/conversation', './routes/conversation', 'conversationRoutes');
+mountRoute('/api/message', './routes/message', 'messageRoutes');
+mountRoute('/api', './routes/availableTimeRoutes', 'availableTimeRoutes');
+mountRoute('/api/categories', './routes/categories', 'categoriesRoutes');
+mountRoute('/api/recommended_categories', './routes/recommended_categories', 'recommendedCategoriesRoutes');
+mountRoute('/api/bookings', './routes/bookings', 'bookingsRoutes');
+mountRoute('/api', './routes/tutor_bookings', 'tutorBookingsRoutes');
+mountRoute('/api/notifications', './routes/notifications', 'notificationsRoutes');
 
 // =======================
 // Server Start (with WebSocket)

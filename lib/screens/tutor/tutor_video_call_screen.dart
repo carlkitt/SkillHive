@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 Future<void> _requestPermissions() async {
   await Permission.camera.request();
@@ -100,6 +101,10 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
         if (name.isNotEmpty) tutor['name'] = name;
         if (profile.isNotEmpty) tutor['profile'] = profile;
       });
+      // Initialize global profile notifier so other widgets update instantly
+      try {
+        if (profile.isNotEmpty) ProfileNotifier.notify(profile);
+      } catch (_) {}
     } catch (e) {
       // Non-fatal: keep defaults
       print('Failed to load current user for video call: $e');

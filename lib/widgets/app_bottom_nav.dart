@@ -76,7 +76,7 @@ class AppBottomNav extends StatelessWidget {
           label: 'Leaderboard',
         ),
         const BottomNavigationBarItem(
-          icon: Icon(Icons.person),
+          icon: Icon(Icons.person, color: Colors.grey),
           label: 'Profile',
         ),
       ],

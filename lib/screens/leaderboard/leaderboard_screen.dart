@@ -9,6 +9,8 @@ import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
 import 'package:skillhive/data/mock_missions.dart'; // Add this import
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:skillhive/utils/profile_notifier.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({Key? key}) : super(key: key);
@@ -442,70 +444,96 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                // CircleAvatar(
-                                //   radius: 24,
-                                //   backgroundColor: const Color.fromARGB(
-                                //     255,
-                                //     255,
-                                //     255,
-                                //     255,
-                                //   ),
-                                //   child: Icon(
-                                //     Icons.person,
-                                //     color: Colors.black,
-                                //     size: 32,
-                                //   ),
-                                // ),
-                                // avatar / profile image
+                                // avatar / profile image (prefer ProfileNotifier for current user)
                                 ClipOval(
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: Builder(
-                                      builder: (ctx) {
-                                        final profile =
-                                            user['profile_pic_url'] ??
-                                            user['profilePic'] ??
-                                            user['profilePicUrl'] ??
-                                            '';
-                                        final src = profile?.toString() ?? '';
-                                        if (src.isEmpty) {
-                                          return const Icon(
-                                            Icons.person,
-                                            color: Colors.black,
-                                            size: 32,
-                                          );
-                                        }
-                                        // Normalize backslashes
-                                        final norm = src.replaceAll('\\', '/');
-                                        if (norm.startsWith('assets/') ||
-                                            norm.startsWith('http') ||
-                                            norm.isNotEmpty) {
-                                          // Let RemoteAsset decide whether to hit backend or network
-                                          return RemoteAsset(
-                                            norm.startsWith('assets/')
-                                                ? norm
-                                                : (norm.startsWith('http')
-                                                    ? norm
-                                                    : 'assets/' +
-                                                        norm.replaceFirst(
-                                                          RegExp(r'^/+'),
-                                                          '',
-                                                        )),
-                                            width: 48,
-                                            height: 48,
-                                            fit: BoxFit.cover,
-                                            backendBase:
-                                                dotenv.env['API_BASE_URL'] ??
-                                                'http://localhost:3000',
-                                          );
-                                        }
+                                  child: FutureBuilder<String?>(
+                                    future: SharedPreferences.getInstance()
+                                        .then((p) => p.getString('user_id')),
+                                    builder: (ctx, sp) {
+                                      final currentUserId =
+                                          sp.data?.toString() ?? '';
+                                      final thisId =
+                                          (user['user_id'] ?? user['id'] ?? '')
+                                              .toString();
+                                      final isCurrent =
+                                          currentUserId.isNotEmpty &&
+                                          thisId.isNotEmpty &&
+                                          currentUserId == thisId;
+                                      if (isCurrent) {
+                                        return ValueListenableBuilder<String?>(
+                                          valueListenable:
+                                              ProfileNotifier.profilePic,
+                                          builder: (c, pic, _) {
+                                            final src =
+                                                (pic != null && pic.isNotEmpty)
+                                                    ? pic
+                                                    : (user['profile_pic_url'] ??
+                                                        user['profilePic'] ??
+                                                        user['profilePicUrl'] ??
+                                                        '');
+                                            final s = src?.toString() ?? '';
+                                            if (s.isEmpty)
+                                              return const Icon(
+                                                Icons.person,
+                                                color: Colors.black,
+                                                size: 32,
+                                              );
+                                            final norm = s.replaceAll(
+                                              '\\',
+                                              '/',
+                                            );
+                                            return RemoteAsset(
+                                              norm.startsWith('assets/')
+                                                  ? norm
+                                                  : (norm.startsWith('http')
+                                                      ? norm
+                                                      : 'assets/' +
+                                                          norm.replaceFirst(
+                                                            RegExp(r'^/+'),
+                                                            '',
+                                                          )),
+                                              width: 48,
+                                              height: 48,
+                                              fit: BoxFit.cover,
+                                              backendBase:
+                                                  dotenv.env['API_BASE_URL'] ??
+                                                  'http://localhost:3000',
+                                            );
+                                          },
+                                        );
+                                      }
+                                      // Not current user: original behaviour
+                                      final profile =
+                                          user['profile_pic_url'] ??
+                                          user['profilePic'] ??
+                                          user['profilePicUrl'] ??
+                                          '';
+                                      final src = profile?.toString() ?? '';
+                                      if (src.isEmpty)
                                         return const Icon(
                                           Icons.person,
                                           color: Colors.black,
                                           size: 32,
                                         );
-                                      },
-                                    ),
+                                      final norm = src.replaceAll('\\', '/');
+                                      return RemoteAsset(
+                                        norm.startsWith('assets/')
+                                            ? norm
+                                            : (norm.startsWith('http')
+                                                ? norm
+                                                : 'assets/' +
+                                                    norm.replaceFirst(
+                                                      RegExp(r'^/+'),
+                                                      '',
+                                                    )),
+                                        width: 48,
+                                        height: 48,
+                                        fit: BoxFit.cover,
+                                        backendBase:
+                                            dotenv.env['API_BASE_URL'] ??
+                                            'http://localhost:3000',
+                                      );
+                                    },
                                   ),
                                 ),
                                 const SizedBox(width: 12),

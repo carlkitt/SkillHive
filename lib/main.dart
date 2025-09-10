@@ -27,6 +27,7 @@ import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'providers/cart_provider.dart';
 import 'providers/notification_count_provider.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 Future<String?> getInitialRoute() async {
   final prefs = await SharedPreferences.getInstance();
@@ -75,6 +76,15 @@ void main() {
 
       // Resolve the initial route after binding is ready
       final initialRoute = await getInitialRoute() ?? '/login';
+
+      // Initialize ProfileNotifier with saved profile picture so widgets display it on cold start
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final pic = prefs.getString('profile_pic_url');
+        ProfileNotifier.notify(pic);
+      } catch (e) {
+        print('[main] profile notifier init error: $e');
+      }
 
       // init hive
       try {

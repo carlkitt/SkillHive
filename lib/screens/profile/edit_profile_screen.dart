@@ -3,6 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
+import 'package:http_parser/http_parser.dart';
+import 'package:skillhive/utils/profile_notifier.dart';
 
 // Small helper to read API base safely
 String _apiBase() {
@@ -52,6 +56,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
+  // Build API Uri safely — handles when API_BASE_URL already contains '/api'
+  Uri _buildApiUri(String path) {
+    final apiBase = _apiBase().trim();
+    if (apiBase.isEmpty) {
+      // On Android emulator, localhost refers to the device; use 10.0.2.2 to reach host machine
+      try {
+        if (Platform.isAndroid) {
+          return Uri.parse('http://10.0.2.2:3000/api$path');
+        }
+      } catch (_) {}
+      return Uri.parse('http://localhost:3000/api$path');
+    }
+    var base = apiBase;
+    // remove trailing slash
+    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+    if (base.endsWith('/api')) {
+      return Uri.parse('$base$path');
+    }
+    return Uri.parse('$base/api$path');
+  }
+
   Future<void> _loadCurrentUser() async {
     setState(() => _loading = true);
     try {
@@ -63,10 +88,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
       _userId = id;
       final api = _apiBase();
-      final uri =
-          api.isNotEmpty
-              ? Uri.parse('$api/api/user/$id')
-              : Uri.parse('http://localhost:3000/api/user/$id');
+      final uri = _buildApiUri('/user/$id');
 
       final headers = <String, String>{'Content-Type': 'application/json'};
       if (token != null) headers['Authorization'] = 'Bearer $token';
@@ -84,10 +106,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _usernameCtrl.text = (user['username'] ?? '').toString();
         _emailCtrl.text = (user['email'] ?? '').toString();
         _contactCtrl.text =
-            (user['contact_num'] ?? user['contact'] ?? '').toString();
+            (user['contact_number'] ??
+                    user['contact_num'] ??
+                    user['contact'] ??
+                    '')
+                .toString();
         _fullNameCtrl.text = (user['full_name'] ?? '').toString();
         _profilePicCtrl.text =
             (user['profile_pic_url'] ?? user['profile_pic'] ?? '').toString();
+        // Initialize global notifier with current profile pic so listeners get initial state
+        ProfileNotifier.notify(_profilePicCtrl.text.trim());
       } else {
         // ignore, leave empty
         print('[EditProfile] load user resp: ${resp.statusCode} ${resp.body}');
@@ -107,15 +135,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('jwt_token');
       final api = _apiBase();
-      final uri =
-          api.isNotEmpty
-              ? Uri.parse('$api/api/user/${_userId!}')
-              : Uri.parse('http://localhost:3000/api/user/${_userId!}');
+      final uri = _buildApiUri('/user/${_userId!}');
 
       final body = jsonEncode({
         'username': _usernameCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
-        'contact_num': _contactCtrl.text.trim(),
+        'contact_number': _contactCtrl.text.trim(),
         'full_name': _fullNameCtrl.text.trim(),
         'profile_pic_url': _profilePicCtrl.text.trim(),
       });
@@ -163,6 +188,139 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Future<void> _pickAndUploadAvatar() async {
+    try {
+      final picker = ImagePicker();
+      final XFile? picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return; // user cancelled
+
+      if (_userId == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Not logged in')));
+        return;
+      }
+
+      setState(() => _saving = true);
+
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwt_token');
+      final api = _apiBase();
+      final uri = _buildApiUri('/user/${_userId!}/avatar');
+
+      // Determine mime type from file extension
+      final path = picked.path;
+      final ext = path.split('.').last.toLowerCase();
+      String mime = 'image/jpeg';
+      if (ext == 'png')
+        mime = 'image/png';
+      else if (ext == 'jpg' || ext == 'jpeg')
+        mime = 'image/jpeg';
+
+      final request = http.MultipartRequest('POST', uri);
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+
+      // Debug: log the effective upload URL
+      print('[EditProfile] uploading avatar to: ${uri.toString()}');
+      // Use fromPath which is efficient on mobile
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'avatar',
+          picked.path,
+          contentType: MediaType(mime.split('/')[0], mime.split('/')[1]),
+        ),
+      );
+
+      final streamed = await request.send();
+      final resp = await http.Response.fromStream(
+        streamed,
+      ).timeout(const Duration(seconds: 15));
+
+      if (resp.statusCode == 200) {
+        final payload = jsonDecode(resp.body);
+        final url =
+            payload is Map && payload['url'] != null
+                ? payload['url'].toString()
+                : null;
+        if (url != null) {
+          setState(() {
+            _profilePicCtrl.text = url;
+          });
+          // Notify other widgets to update immediately
+          ProfileNotifier.notify(url);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Avatar uploaded')));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Upload succeeded but no url returned'),
+            ),
+          );
+        }
+      } else {
+        print(
+          '[EditProfile] avatar upload failed: ${resp.statusCode} ${resp.body}',
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload failed: ${resp.statusCode}')),
+        );
+      }
+    } catch (e) {
+      print('[EditProfile] avatar upload error: $e');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Upload error: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  // Resolve profile image source to an ImageProvider. Supports http URLs and backend '/assets/..' paths.
+  ImageProvider? _profileImageProvider(String? src) {
+    if (src == null) return null;
+    final s = src.trim();
+    if (s.isEmpty) return null;
+    // Absolute network URL
+    if (s.startsWith('http')) return NetworkImage(s);
+
+    // Backend-served asset path like '/assets/images/...'
+    if (s.startsWith('/assets') || s.contains('/assets/')) {
+      String origin;
+      final apiBase = _apiBase().trim();
+      if (apiBase.isEmpty) {
+        try {
+          if (Platform.isAndroid) {
+            origin = 'http://10.0.2.2:3000';
+          } else {
+            origin = 'http://localhost:3000';
+          }
+        } catch (_) {
+          origin = 'http://localhost:3000';
+        }
+      } else {
+        var base = apiBase;
+        if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+        // if API_BASE includes /api remove it to get origin
+        if (base.endsWith('/api')) base = base.substring(0, base.length - 4);
+        origin = base;
+      }
+      final url = s.startsWith('/') ? origin + s : origin + '/' + s;
+      return NetworkImage(url);
+    }
+
+    // If it's an asset path included in the Flutter bundle
+    if (s.startsWith('assets/')) return AssetImage(s);
+
+    // Fallback: try network with http prefix
+    return NetworkImage(s);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -195,20 +353,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 CircleAvatar(
                                   radius: 48,
                                   backgroundColor: Colors.grey[300],
-                                  backgroundImage:
-                                      _profilePicCtrl.text.trim().isNotEmpty
-                                          ? (_profilePicCtrl.text
-                                                  .trim()
-                                                  .startsWith('http')
-                                              ? NetworkImage(
-                                                    _profilePicCtrl.text.trim(),
-                                                  )
-                                                  as ImageProvider
-                                              : AssetImage(
-                                                    _profilePicCtrl.text.trim(),
-                                                  )
-                                                  as ImageProvider)
-                                          : null,
+                                  backgroundImage: _profileImageProvider(
+                                    _profilePicCtrl.text.trim(),
+                                  ),
                                   child:
                                       (_profilePicCtrl.text.trim().isEmpty)
                                           ? const Icon(
@@ -230,12 +377,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                         size: 16,
                                         color: Colors.white,
                                       ),
-                                      onPressed: () {
-                                        // focus profile pic field so user can paste or type new url
-                                        FocusScope.of(
-                                          context,
-                                        ).requestFocus(FocusNode());
-                                      },
+                                      onPressed:
+                                          _saving ? null : _pickAndUploadAvatar,
                                     ),
                                   ),
                                 ),
