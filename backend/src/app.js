@@ -136,6 +136,8 @@ mountRoute('/api/recommended_categories', './routes/recommended_categories', 're
 mountRoute('/api/bookings', './routes/bookings', 'bookingsRoutes');
 mountRoute('/api', './routes/tutor_bookings', 'tutorBookingsRoutes');
 mountRoute('/api/notifications', './routes/notifications', 'notificationsRoutes');
+// Uploads (images etc.) from admin/php or other services
+mountRoute('/api/upload', './routes/upload', 'uploadRoutes');
 
 // =======================
 // Server Start (with WebSocket)

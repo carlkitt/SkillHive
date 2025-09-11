@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import '/screens/shop/shop_screen.dart'; // Import ShopScreen
-import '/screens/shop/user_inventory_screen.dart'; // Import UserInventoryScreen
-import '/widgets/app_bottom_nav.dart'; // Import AppBottomNav
+import '/screens/shop/shop_screen.dart';
+import '/screens/shop/user_inventory_screen.dart';
+import '/widgets/app_bottom_nav.dart';
 import 'package:skillhive/data/learner_profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:skillhive/screens/messenger/_messenger_screen.dart'; // <-- Add this import
-import 'package:skillhive/widgets/floating_mission.dart'; // Add this import
-import 'package:skillhive/data/mock_missions.dart'; // Add this import
+import 'package:skillhive/screens/messenger/_messenger_screen.dart';
+import 'package:skillhive/widgets/floating_mission.dart';
+import 'package:skillhive/data/mock_missions.dart';
 import 'package:provider/provider.dart';
 import 'package:skillhive/providers/notification_count_provider.dart';
-import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart'; // Add this import
+import 'package:skillhive/screens/tutor/tutor_video_call_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/widgets/remote_asset.dart';
 import 'package:skillhive/screens/profile/edit_profile_screen.dart';
@@ -25,20 +25,39 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  late Future<Map<String, dynamic>> _userStatsFuture;
+  late Future<String?> _borderFuture; // cached border future
+
+  @override
+  void initState() {
+    super.initState();
+    _userStatsFuture = _initUserStats();
+    _borderFuture = _loadBorderForUser();
+  }
+
+  Future<Map<String, dynamic>> _initUserStats() async {
+    final uid = await _getUserIdFromPrefs();
+    if (uid == null) throw Exception('User not logged in');
+    return fetchUserStats(uid);
+  }
+
   Future<void> _logout(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('jwt_token');
     await prefs.remove('user_id');
-    // Optionally clear all prefs: await prefs.clear();
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
-  late Future<Map<String, dynamic>> _userStatsFuture;
-
-  Future<String?> getUserIdFromPrefs() async {
+  Future<String?> _getUserIdFromPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    // Adjust the key if you store user id under a different key
     return prefs.getString('user_id');
+  }
+
+  // Refresh cached border (call after inventory/shop changes)
+  void _refreshBorder() {
+    setState(() {
+      _borderFuture = _loadBorderForUser();
+    });
   }
 
   Future<Map<String, dynamic>> fetchUserStats(String userId) async {
@@ -46,43 +65,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId/stats'),
     );
     if (response.statusCode == 200) {
-      return jsonDecode(response.body);
-    } else {
-      throw Exception('Failed to load user stats');
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+    throw Exception('Failed to load user stats');
+  }
+
+  Future<String?> _loadBorderForUser() async {
+    final uid = await _getUserIdFromPrefs();
+    if (uid == null) return null;
+    return fetchBorderUrl(uid);
+  }
+
+  Future<String?> fetchBorderUrl(String userId) async {
+    try {
+      final resp = await http.get(
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/inventory/$userId'),
+      );
+      if (resp.statusCode != 200) return null;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>?;
+      final borders = data?['borders'] as List? ?? [];
+      for (final dynamic b in borders) {
+        try {
+          final onUse = (b['on_use'] ?? b['onUse'] ?? 0);
+          if (int.tryParse(onUse.toString()) == 1) {
+            final img = b['image_url'] ?? b['image'] ?? '';
+            final norm = _normalizeImage(img);
+            final val = norm['value']?.toString() ?? '';
+            if (val.isNotEmpty) return val;
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _userStatsFuture = getUserIdFromPrefs().then((userId) {
-      if (userId == null) {
-        throw Exception('User not logged in');
-      }
-      return fetchUserStats(userId);
-    });
-  }
-
-  // Helper to normalize image sources into { value: string, isNetwork: bool }
   Map<String, dynamic> _normalizeImage(dynamic raw) {
     if (raw == null) return {'value': '', 'isNetwork': false};
     final s = raw.toString();
     if (s.isEmpty || s == 'NULL') return {'value': '', 'isNetwork': false};
-    // numeric or short non-path values are invalid as assets
     if (RegExp(r'^\d+\$').hasMatch(s) || s.length <= 3)
       return {'value': '', 'isNetwork': false};
+
     final assetIndex = s.indexOf('assets/');
     if (assetIndex != -1) {
       final assetPath = s.substring(assetIndex);
       final base = dotenv.env['API_BASE_URL'] ?? '';
       final sep = base.endsWith('/') ? '' : '/';
-      if (base.isNotEmpty) {
+      if (base.isNotEmpty)
         return {'value': '$base$sep$assetPath', 'isNetwork': true};
-      }
       return {'value': assetPath, 'isNetwork': false};
     }
+
     if (s.startsWith('http://') || s.startsWith('https://'))
       return {'value': s, 'isNetwork': true};
+
     if (s.startsWith('/')) {
       final base = dotenv.env['API_BASE_URL'] ?? '';
       final trimmed =
@@ -94,6 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         };
       return {'value': '$trimmed$s', 'isNetwork': true};
     }
+
     if (s.contains('uploads') ||
         s.endsWith('.png') ||
         s.endsWith('.jpg') ||
@@ -103,6 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (base.isEmpty) return {'value': s, 'isNetwork': false};
       return {'value': '$base$sep$s', 'isNetwork': true};
     }
+
     return {'value': '', 'isNetwork': false};
   }
 
@@ -115,7 +157,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         elevation: 0,
         title: Row(
           children: [
-            // Use RemoteAsset to prefer backend-hosted asset with packaged fallback
             RemoteAsset(
               'assets/images/skillhive_logo.png',
               height: 40,
@@ -124,15 +165,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Spacer(),
             IconButton(
               icon: const Icon(Icons.message),
-              onPressed: () {
-                Navigator.pushNamed(context, '/messenger');
-              },
+              onPressed: () => Navigator.pushNamed(context, '/messenger'),
             ),
             IconButton(
               icon: const Icon(Icons.shopping_cart),
-              onPressed: () {
-                Navigator.pushNamed(context, '/hivecart');
-              },
+              onPressed: () => Navigator.pushNamed(context, '/hivecart'),
             ),
             IconButton(
               icon: const Icon(Icons.settings),
@@ -140,28 +177,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 final selected = await showMenu<String>(
                   context: context,
                   position: const RelativeRect.fromLTRB(1000, 80, 16, 0),
-                  items: [
-                    const PopupMenuItem<String>(
+                  items: const [
+                    PopupMenuItem<String>(
                       value: 'edit_profile',
                       child: Text('Edit Profile'),
                     ),
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'inventory',
                       child: Text('Inventory'),
                     ),
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'settings',
                       child: Text('Settings'),
                     ),
-                    const PopupMenuItem<String>(
+                    PopupMenuItem<String>(
                       value: 'logout',
                       child: Text('Logout'),
                     ),
                   ],
                 );
-                // Handle menu selection
                 if (selected == 'edit_profile') {
-                  // open editor and refresh stats when it returns true
                   final updated = await Navigator.push<bool>(
                     context,
                     MaterialPageRoute(
@@ -170,18 +205,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   );
                   if (updated == true) {
                     setState(() {
-                      _userStatsFuture = getUserIdFromPrefs().then((userId) {
-                        if (userId == null)
-                          throw Exception('User not logged in');
-                        return fetchUserStats(userId);
-                      });
+                      _userStatsFuture = _initUserStats();
                     });
+                    _refreshBorder();
                   }
                 } else if (selected == 'inventory') {
-                  // Navigate to user's inventory
                   await Navigator.pushNamed(context, '/user_inventory');
-                } else if (selected == 'settings') {
-                  // Navigate to settings screen or show dialog
+                  _refreshBorder();
                 } else if (selected == 'logout') {
                   await _logout(context);
                 }
@@ -190,17 +220,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             IconButton(
               icon: const Icon(Icons.store),
               onPressed: () async {
-                // Use push, await, and refresh stats after returning from shop
                 await Navigator.push(
                   context,
                   MaterialPageRoute(builder: (context) => const ShopScreen()),
                 );
                 setState(() {
-                  _userStatsFuture = getUserIdFromPrefs().then((userId) {
-                    if (userId == null) throw Exception('User not logged in');
-                    return fetchUserStats(userId);
-                  });
+                  _userStatsFuture = _initUserStats();
                 });
+                _refreshBorder();
               },
             ),
           ],
@@ -209,16 +236,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: FutureBuilder<Map<String, dynamic>>(
         future: _userStatsFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting)
             return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(child: Text('Error: \\${snapshot.error}'));
-          }
+          if (snapshot.hasError)
+            return Center(child: Text('Error: ${snapshot.error}'));
           final stats = snapshot.data!;
           final level = stats['level'] ?? 0;
           final exp = stats['exp'] ?? 0;
-          final expMax = stats['expMax'] ?? 100; // fallback if not in DB
+          final expMax = stats['expMax'] ?? 100;
           final points = stats['points'] ?? 0;
+
           return Stack(
             children: [
               Column(
@@ -232,17 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Stack(
                           alignment: Alignment.center,
                           children: [
-                            // Profile border (decorative)
-                            ClipOval(
-                              child: RemoteAsset(
-                                learnerProfileBorder,
-                                width: 90,
-                                height: 90,
-                                backendBase: dotenv.env['API_BASE_URL'] ?? '',
-                              ),
-                            ),
-                            // Profile picture — listen to ProfileNotifier so the image
-                            // updates instantly when the user uploads a new avatar.
+                            // Profile picture is drawn first so it sits behind the decorative border
                             ClipOval(
                               child: ValueListenableBuilder<String?>(
                                 valueListenable: ProfileNotifier.profilePic,
@@ -257,24 +274,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   if (val.isNotEmpty) {
                                     return RemoteAsset(
                                       val,
-                                      width: 80,
-                                      height: 80,
+                                      width: 84,
+                                      height: 84,
                                       backendBase:
                                           dotenv.env['API_BASE_URL'] ?? '',
                                     );
                                   }
                                   return Image.asset(
                                     learnerProfilePicture,
-                                    width: 80,
-                                    height: 80,
+                                    width: 84,
+                                    height: 84,
                                     fit: BoxFit.cover,
                                   );
                                 },
                               ),
                             ),
+
+                            // Decorative border drawn on top of the profile pic
+                            ClipOval(
+                              child: FutureBuilder<String?>(
+                                future: _borderFuture,
+                                builder: (ctx, snap) {
+                                  if (snap.connectionState ==
+                                      ConnectionState.waiting) {
+                                    return RemoteAsset(
+                                      learnerProfileBorder,
+                                      width: 118,
+                                      height: 118,
+                                      backendBase:
+                                          dotenv.env['API_BASE_URL'] ?? '',
+                                    );
+                                  }
+                                  final url = snap.data;
+                                  if (url != null && url.isNotEmpty) {
+                                    return RemoteAsset(
+                                      url,
+                                      width: 118,
+                                      height: 118,
+                                      backendBase:
+                                          dotenv.env['API_BASE_URL'] ?? '',
+                                    );
+                                  }
+                                  return RemoteAsset(
+                                    learnerProfileBorder,
+                                    width: 118,
+                                    height: 118,
+                                    backendBase:
+                                        dotenv.env['API_BASE_URL'] ?? '',
+                                  );
+                                },
+                              ),
+                            ),
+
                             Positioned(
-                              top: 5,
-                              right: 5,
+                              top: 6,
+                              right: 6,
                               child: ClipOval(
                                 child: RemoteAsset(
                                   learnerBadge,
@@ -285,12 +339,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             Positioned(
-                              bottom: 5,
-                              right: 5,
+                              bottom: 6,
+                              right: 6,
                               child: CircleAvatar(
                                 radius: 8,
-                                backgroundColor:
-                                    Colors.green, // Active status color
+                                backgroundColor: Colors.green,
                                 child: const Icon(
                                   Icons.circle,
                                   size: 8,
@@ -300,6 +353,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ],
                         ),
+
                         const SizedBox(width: 16),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +366,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 color: Colors.white,
                               ),
                             ),
-                            // --- Add learner level, exp bar, and points ---
                             const SizedBox(height: 8),
                             Row(
                               children: [
@@ -363,24 +416,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ],
                             ),
-                            // --- End learner info additions ---
                           ],
                         ),
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 16),
-                  // Payment and tutor preview buttons removed
                   const SizedBox(height: 16),
+
                   GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const TutorVideoCallScreen(),
+                    onTap:
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TutorVideoCallScreen(),
+                          ),
                         ),
-                      );
-                    },
                     child: Card(
                       margin: const EdgeInsets.symmetric(horizontal: 16),
                       child: Padding(
@@ -398,10 +450,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ),
+
                   const Spacer(),
                 ],
               ),
-              // Add the floating mission widget
+
               FloatingMission(
                 dailyMissions: mockDailyMissions,
                 weeklyMissions: mockWeeklyMissions,
@@ -413,7 +466,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       bottomNavigationBar: Consumer<NotificationCountProvider>(
         builder:
             (ctx, notifier, _) => AppBottomNav(
-              currentIndex: 3, // Set the active tab to Profile
+              currentIndex: 3,
               onTap: (index) {},
               unreadNotifications: notifier.count,
             ),

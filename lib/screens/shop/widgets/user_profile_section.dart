@@ -12,19 +12,48 @@ class UserProfileSection extends StatelessWidget {
   Future<Map<String, dynamic>> fetchUserProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString('user_id');
-    if (userId == null) return {'points': 0, 'profile_pic_url': null};
+    if (userId == null)
+      return {'points': 0, 'profile_pic_url': null, 'border_url': null};
     final response = await http.get(
       Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId/stats'),
     );
+    String? profilePic;
+    int points = 0;
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
-      return {
-        'points': data['points'] ?? 0,
-        'profile_pic_url': data['profile_pic_url'] ?? null,
-      };
-    } else {
-      return {'points': 0, 'profile_pic_url': null};
+      points = data['points'] ?? 0;
+      profilePic = data['profile_pic_url'] ?? null;
     }
+
+    // Try to fetch the user's inventory to find the active border (on_use = 1)
+    String? borderUrl;
+    try {
+      final invResp = await http.get(
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/inventory/$userId'),
+      );
+      if (invResp.statusCode == 200) {
+        final invData = jsonDecode(invResp.body) as Map<String, dynamic>?;
+        final borders = invData?['borders'] as List? ?? [];
+        for (final dynamic b in borders) {
+          final onUse = (b['on_use'] ?? b['onUse'] ?? 0);
+          if (int.tryParse(onUse.toString()) == 1) {
+            final img = b['image_url'] ?? b['image'] ?? '';
+            if (img != null && img.toString().isNotEmpty) {
+              borderUrl = img.toString();
+              break;
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // ignore and fall back to default asset border
+    }
+
+    return {
+      'points': points,
+      'profile_pic_url': profilePic,
+      'border_url': borderUrl,
+    };
   }
 
   @override
@@ -34,6 +63,7 @@ class UserProfileSection extends StatelessWidget {
       builder: (context, snapshot) {
         final userPoints = snapshot.data?['points'] ?? 0;
         final profilePicUrl = snapshot.data?['profile_pic_url'];
+        final borderUrl = snapshot.data?['border_url'];
 
         return Column(
           children: [
@@ -52,22 +82,10 @@ class UserProfileSection extends StatelessWidget {
                   Stack(
                     alignment: Alignment.center,
                     children: [
+                      // Profile picture drawn first so it sits behind the decorative border
                       SizedBox(
-                        width: 60,
-                        height: 60,
-                        child: RemoteAsset(
-                          'assets/images/profile_icons/profile_boarder.png',
-                          backendBase:
-                              dotenv.env['API_BASE_URL'] ??
-                              'http://localhost:3000',
-                          width: 60,
-                          height: 60,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      CircleAvatar(
-                        radius: 25,
-                        backgroundColor: Colors.yellow,
+                        width: 56,
+                        height: 56,
                         child: ClipOval(
                           child: ValueListenableBuilder<String?>(
                             valueListenable: ProfileNotifier.profilePic,
@@ -82,27 +100,45 @@ class UserProfileSection extends StatelessWidget {
                                 backendBase:
                                     dotenv.env['API_BASE_URL'] ??
                                     'http://localhost:3000',
-                                width: 50,
-                                height: 50,
+                                width: 56,
+                                height: 56,
                                 fit: BoxFit.cover,
                               );
                             },
                           ),
                         ),
                       ),
+
+                      // Decorative border drawn on top of the profile pic (slightly larger)
+                      SizedBox(
+                        width: 90,
+                        height: 90,
+                        child: RemoteAsset(
+                          (borderUrl != null && borderUrl.toString().isNotEmpty)
+                              ? borderUrl.toString()
+                              : 'assets/images/profile_icons/profile_boarder.png',
+                          backendBase:
+                              dotenv.env['API_BASE_URL'] ??
+                              'http://localhost:3000',
+                          width: 90,
+                          height: 90,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+
                       Positioned(
-                        top: 4,
-                        right: 4,
+                        top: 6,
+                        right: 6,
                         child: SizedBox(
-                          width: 16,
-                          height: 16,
+                          width: 18,
+                          height: 18,
                           child: RemoteAsset(
                             'assets/images/profile_icons/badge.png',
                             backendBase:
                                 dotenv.env['API_BASE_URL'] ??
                                 'http://localhost:3000',
-                            width: 16,
-                            height: 16,
+                            width: 18,
+                            height: 18,
                             fit: BoxFit.cover,
                           ),
                         ),

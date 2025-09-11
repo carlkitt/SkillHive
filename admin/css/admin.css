@@ -1,0 +1,55 @@
+/* Styles for admin pages (minimal, clean and responsive) */
+:root{
+  --bg:#f6f7fb;
+  --panel:#ffffff;
+  --muted:#6b6f76;
+  --accent:#f6b042;
+  --danger:#e66;
+  --border:#e6e9ef;
+  --max-width:1100px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Inter, Roboto, Arial, sans-serif;background:var(--bg);color:#222}
+/* Layout */
+.container{max-width:var(--max-width);margin:20px auto;padding:0 16px}
+/* Sidebar (shared include places sidebar before main) */
+.sidebar{width:220px;position:fixed;left:0;top:0;bottom:0;background:linear-gradient(180deg,#fff,#fff);border-right:1px solid var(--border);padding:18px 12px;overflow:auto}
+.sidebar .brand{display:flex;align-items:center;gap:8px;padding-bottom:12px}
+.sidebar .logo{font-size:22px}
+.sidebar .skillhive-brand{font-weight:700}
+.sidebar .nav{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.sidebar .nav a{display:flex;align-items:center;gap:8px;padding:8px;border-radius:6px;text-decoration:none;color:#333}
+.sidebar .nav a.active{background:#fffbe6;border:1px solid #fde8b0}
+.sidebar .nav a .badge{background:#ff5b5b;color:#fff;border-radius:10px;padding:2px 6px;font-size:12px;margin-left:8px}
+.sidebar.collapsed{width:60px}
+.sidebar.collapsed .skillhive-brand{display:none}
+.collapse-btn{background:transparent;border:0;font-size:18px;cursor:pointer}
+/* Main content area — leave space for sidebar */
+main{margin-left:240px;background:transparent;min-height:100vh;padding:28px}
+@media (max-width:900px){.sidebar{position:relative;width:100%;height:auto;border-right:none}.sidebar.collapsed{width:100%}.collapse-btn{display:inline-block}.main{margin-left:0}main{margin-left:0;padding:16px}}
+
+/* Admin table and controls */
+table{width:100%;border-collapse:collapse;background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,0.03)}
+th,td{padding:10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:#fbfbfb;color:#333;font-weight:600}
+tr:nth-child(even) td{background:#fff}
+.actions form.inline{display:inline-block;margin-right:6px}
+.actions button{padding:6px 10px;border:0;border-radius:6px;cursor:pointer;background:#f0f0f0}
+.actions button:hover{filter:brightness(.97)}
+.actions button.approve{background:linear-gradient(90deg,#5dbb63,#43a047);color:#fff}
+.actions button.reject{background:linear-gradient(90deg,#f06257,#e53935);color:#fff}
+.actions button.delete{background:linear-gradient(90deg,#9e9e9e,#757575);color:#fff}
+.msg{padding:12px;border-radius:6px;background:#fffbe6;border:1px solid #fde8b0;margin-bottom:12px}
+
+pre.desc{white-space:pre-wrap;margin:0;font-family:inherit;background:transparent;border:0}
+
+/* Forms and inputs */
+input[type=text],textarea,select{padding:8px;border:1px solid var(--border);border-radius:6px;width:100%;font-size:14px}
+button{display:inline-flex;align-items:center;gap:8px}
+
+/* Small helpers */
+.badge{display:inline-block;padding:2px 6px;border-radius:10px;background:#eee;color:#333;font-size:12px}
+.header-actions{display:flex;gap:8px;align-items:center}
+
+/* Footer spacing */
+footer{margin-top:40px;padding:20px;text-align:center;color:var(--muted);font-size:14px}
