@@ -95,6 +95,33 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     }
   }
 
+  Future<String?> _fetchUserActiveBorder(String userId) async {
+    try {
+      if (userId.isEmpty) return null;
+      final apiBase = dotenv.env['API_BASE_URL'] ?? '';
+      final url = Uri.parse('$apiBase/api/inventory/$userId');
+      final resp = await http.get(url);
+      if (resp.statusCode != 200) return null;
+      final Map<String, dynamic> inv = jsonDecode(resp.body) as Map<String, dynamic>;
+      final borders = (inv['borders'] ?? inv['items'] ?? []) as List? ?? [];
+      for (final dynamic b in borders) {
+        try {
+          final onUse = (b['on_use'] ?? b['onUse'] ?? 0);
+          if (int.tryParse(onUse.toString()) == 1) {
+            final img = b['image_url'] ?? b['image'] ?? b['imageUrl'] ?? '';
+            if (img != null && img.toString().isNotEmpty) {
+              // normalize: if asset path, return as-is so RemoteAsset will resolve
+              return img.toString();
+            }
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     // use fetched items if available else fallback to mock data
@@ -220,18 +247,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   ),
                   child: Column(
                     children: [
-                      // Hive + Logo
+                      // Centered logo (removed 'Hive' text on the left)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text(
-                            'Hive',
-                            style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
                           RemoteAsset(
                             'assets/images/skillhive_logo.png',
                             height: 48,
@@ -419,124 +438,156 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     itemCount: filtered.length,
                     itemBuilder: (context, i) {
                       final user = filtered[i];
-                      return Container(
-                        margin: const EdgeInsets.symmetric(vertical: 2),
+                      final thisId = (user['user_id'] ?? user['id'] ?? '').toString();
+                       // Decide whether this listed user is a tutor (various keys may hold role)
+                      final roleCandidates = <dynamic>[
+                        user['role'],
+                        user['user_role'],
+                        user['type'],
+                        user['account_type'],
+                        user['role_label'],
+                        user['profile'],
+                      ];
+                      bool _userIsTutor() {
+                        try {
+                          for (final c in roleCandidates) {
+                            if (c == null) continue;
+                            final s = c.toString().toLowerCase();
+                            if (s.contains('tutor') || s.contains('teacher'))
+                              return true;
+                          }
+                          // check boolean-ish flags
+                          final flag =
+                              (user['is_tutor'] ??
+                                      user['isTutor'] ??
+                                      user['isTeacher'] ??
+                                      '')
+                                  .toString()
+                                  .toLowerCase();
+                          if (flag == '1' || flag == 'true' || flag == 'yes')
+                            return true;
+                        } catch (_) {}
+                        return false;
+                      }
+
+                      // Treat the listed user as a tutor if either the current
+                      // leaderboard filter is 'Tutor' or the user's role fields indicate tutor
+                      final isTutorUser = selectedRole == 'Tutor' || _userIsTutor();
+
+                      // For tutors we always show the tutor border; for others we'll
+                      // try to fetch the active inventory border for that user (on_use == 1)
+                      final String tutorBorderAsset = 'assets/images/profile_icons/tutor_border.png';
+
+                      // Improved card layout for leaderboard item
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12.0,
+                          vertical: 6.0,
+                        ),
                         child: Card(
-                          color: Colors.white, // <-- Set card color to white
-                          elevation: 0,
-                          margin: EdgeInsets.zero,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Padding(
+                          elevation: 6,
+                          clipBehavior: Clip.antiAlias,
+                          child: Container(
+                            color: Colors.white,
                             padding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 8,
+                              horizontal: 12,
+                              vertical: 10,
                             ),
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Text(
-                                  '${i + 1}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 22,
+                                // Index / rank circle
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey[100],
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                // avatar / profile image (prefer ProfileNotifier for current user)
-                                ClipOval(
-                                  child: FutureBuilder<String?>(
-                                    future: SharedPreferences.getInstance()
-                                        .then((p) => p.getString('user_id')),
-                                    builder: (ctx, sp) {
-                                      final currentUserId =
-                                          sp.data?.toString() ?? '';
-                                      final thisId =
-                                          (user['user_id'] ?? user['id'] ?? '')
-                                              .toString();
-                                      final isCurrent =
-                                          currentUserId.isNotEmpty &&
-                                          thisId.isNotEmpty &&
-                                          currentUserId == thisId;
-                                      if (isCurrent) {
-                                        return ValueListenableBuilder<String?>(
-                                          valueListenable:
-                                              ProfileNotifier.profilePic,
-                                          builder: (c, pic, _) {
-                                            final src =
-                                                (pic != null && pic.isNotEmpty)
-                                                    ? pic
-                                                    : (user['profile_pic_url'] ??
-                                                        user['profilePic'] ??
-                                                        user['profilePicUrl'] ??
-                                                        '');
-                                            final s = src?.toString() ?? '';
-                                            if (s.isEmpty)
-                                              return const Icon(
-                                                Icons.person,
-                                                color: Colors.black,
-                                                size: 32,
-                                              );
-                                            final norm = s.replaceAll(
-                                              '\\',
-                                              '/',
-                                            );
-                                            return RemoteAsset(
-                                              norm.startsWith('assets/')
-                                                  ? norm
-                                                  : (norm.startsWith('http')
-                                                      ? norm
-                                                      : 'assets/' +
-                                                          norm.replaceFirst(
-                                                            RegExp(r'^/+'),
-                                                            '',
-                                                          )),
-                                              width: 48,
-                                              height: 48,
-                                              fit: BoxFit.cover,
+
+                                // Avatar + decorative border: draw profile image first so it sits behind the border
+                                SizedBox(
+                                  width: 84,
+                                  height: 84,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      // profile image drawn first (behind border)
+                                      Positioned.fill(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(10.0),
+                                          child: ClipOval(
+                                            child: RemoteAsset(
+                                              (user['profile_pic_url'] ??
+                                                      user['profilePic'] ??
+                                                      user['profilePicUrl'] ??
+                                                      learnerProfilePicture)
+                                                  .toString(),
                                               backendBase:
                                                   dotenv.env['API_BASE_URL'] ??
-                                                  'http://localhost:3000',
-                                            );
-                                          },
-                                        );
-                                      }
-                                      // Not current user: original behaviour
-                                      final profile =
-                                          user['profile_pic_url'] ??
-                                          user['profilePic'] ??
-                                          user['profilePicUrl'] ??
-                                          '';
-                                      final src = profile?.toString() ?? '';
-                                      if (src.isEmpty)
-                                        return const Icon(
-                                          Icons.person,
-                                          color: Colors.black,
-                                          size: 32,
-                                        );
-                                      final norm = src.replaceAll('\\', '/');
-                                      return RemoteAsset(
-                                        norm.startsWith('assets/')
-                                            ? norm
-                                            : (norm.startsWith('http')
-                                                ? norm
-                                                : 'assets/' +
-                                                    norm.replaceFirst(
-                                                      RegExp(r'^/+'),
-                                                      '',
-                                                    )),
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
-                                        backendBase:
-                                            dotenv.env['API_BASE_URL'] ??
-                                            'http://localhost:3000',
-                                      );
-                                    },
+                                                  '',
+                                              fit: BoxFit.cover,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+
+                                      // decorative border on top of the profile image
+                                      Positioned.fill(
+                                        child: isTutorUser
+                                            ? RemoteAsset(
+                                                tutorBorderAsset,
+                                                backendBase:
+                                                    dotenv.env['API_BASE_URL'] ?? '',
+                                                fit: BoxFit.cover,
+                                              )
+                                            : FutureBuilder<String?>(
+                                                future: _fetchUserActiveBorder(thisId),
+                                                builder: (ctx, snap) {
+                                                  if (snap.connectionState == ConnectionState.waiting) {
+                                                    final fallback = (user['profileBorder'] ?? user['profile_border'] ?? user['profileBorderUrl'] ?? user['profile_border_url'] ?? learnerProfileBorder).toString();
+                                                    return RemoteAsset(
+                                                      fallback,
+                                                      backendBase: dotenv.env['API_BASE_URL'] ?? '',
+                                                      fit: BoxFit.cover,
+                                                    );
+                                                  }
+                                                  final resolved = snap.data;
+                                                  if (resolved != null && resolved.isNotEmpty) {
+                                                    return RemoteAsset(
+                                                      resolved,
+                                                      backendBase: dotenv.env['API_BASE_URL'] ?? '',
+                                                      fit: BoxFit.cover,
+                                                    );
+                                                  }
+                                                  final fallback = (user['profileBorder'] ?? user['profile_border'] ?? user['profileBorderUrl'] ?? user['profile_border_url'] ?? learnerProfileBorder).toString();
+                                                  return RemoteAsset(
+                                                    fallback,
+                                                    backendBase: dotenv.env['API_BASE_URL'] ?? '',
+                                                    fit: BoxFit.cover,
+                                                  );
+                                                },
+                                              ),
+                                      ),
+                                    ],
                                   ),
                                 ),
+
                                 const SizedBox(width: 12),
+
+                                // Name, meta
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -544,81 +595,70 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                     children: [
                                       Row(
                                         children: [
-                                          Text(
-                                            user['name'],
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 17,
+                                          Expanded(
+                                            child: Text(
+                                              (user['name'] ??
+                                                      user['fullname'] ??
+                                                      user['fullname'] ??
+                                                      'Unknown')
+                                                  .toString(),
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                          if (i == 0)
-                                            const Padding(
-                                              padding: EdgeInsets.only(left: 6),
-                                              child: Icon(
-                                                Icons.emoji_events,
-                                                color: Color(0xFFFFD700),
-                                                size: 22,
-                                              ),
-                                            )
-                                          else if (i == 1)
-                                            const Padding(
-                                              padding: EdgeInsets.only(left: 6),
-                                              child: Icon(
-                                                Icons.emoji_events,
-                                                color: Colors.grey,
-                                                size: 22,
-                                              ),
-                                            )
-                                          else if (i == 2)
-                                            const Padding(
-                                              padding: EdgeInsets.only(left: 6),
-                                              child: Icon(
-                                                Icons.emoji_events,
-                                                color: Color(0xFFCD7F32),
-                                                size: 22,
-                                              ),
+                                          const SizedBox(width: 6),
+                                          // optional trophy/medal indicator
+                                          if ((user['medal'] ??
+                                                  user['trophy'] ??
+                                                  '') !=
+                                              '')
+                                            const Icon(
+                                              Icons.emoji_events,
+                                              size: 16,
+                                              color: Colors.amber,
                                             ),
                                         ],
                                       ),
+                                      const SizedBox(height: 4),
                                       Text(
-                                        user['year'],
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                      Text(
-                                        user['course'],
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                      // show college (backend may return 'Unknown')
-                                      Text(
-                                        (user['college'] ?? 'Unknown')
+                                        (user['course'] ?? user['year'] ?? '')
                                             .toString(),
                                         style: const TextStyle(
+                                          color: Colors.black54,
                                           fontSize: 12,
-                                          color: Colors.grey,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
+
+                                // Right-side metric
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Row(
                                       children: [
                                         getRightIcon(),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: 6),
                                         Text(
                                           getRightValue(user),
                                           style: const TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 18,
+                                            fontSize: 16,
                                           ),
                                         ),
                                       ],
                                     ),
+                                    const SizedBox(height: 6),
                                     Text(
                                       getRightLabel(),
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.black54,
+                                      ),
                                     ),
                                   ],
                                 ),

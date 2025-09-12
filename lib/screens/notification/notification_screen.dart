@@ -25,6 +25,59 @@ class _NotificationScreenState extends State<NotificationScreen> {
     _loadVisibleNotifications();
   }
 
+  // Safe timestamp formatter: accepts ISO strings, epoch seconds/ms, or already formatted strings
+  String _formatTimestamp(dynamic raw) {
+    try {
+      if (raw == null) return '';
+      if (raw is String) {
+        final s = raw.trim();
+        // If it's already short (user-friendly), return as-is
+        if (s.length <= 20 && RegExp(r"^\d{1,2}[:/\-T\s]").hasMatch(s)) {
+          // try parsing ISO-like
+          final dt = DateTime.tryParse(s);
+          if (dt != null) {
+            return _formatDt(dt.toLocal());
+          }
+        }
+        // Try parse ISO generally
+        final dt2 = DateTime.tryParse(s);
+        if (dt2 != null) return _formatDt(dt2.toLocal());
+        // try numeric string
+        final n = int.tryParse(s);
+        if (n != null) {
+          // guess seconds vs milliseconds
+          final dt3 = DateTime.fromMillisecondsSinceEpoch(
+            n > 9999999999 ? n : n * 1000,
+          );
+          return _formatDt(dt3.toLocal());
+        }
+        // fallback: return original short-cropped
+        return s.length > 0 ? s : '';
+      } else if (raw is int) {
+        final dt = DateTime.fromMillisecondsSinceEpoch(
+          raw > 9999999999 ? raw : raw * 1000,
+        );
+        return _formatDt(dt.toLocal());
+      } else if (raw is DateTime) {
+        return _formatDt(raw.toLocal());
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  String _pad(int n) => n < 10 ? '0$n' : '$n';
+
+  String _formatDt(DateTime dt) {
+    final mm = _pad(dt.month);
+    final dd = _pad(dt.day);
+    final yy = dt.year % 100; // two-digit year
+    final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final hStr = _pad(hour);
+    final min = _pad(dt.minute);
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$mm/$dd/${_pad(yy)} $hStr:$min $ampm';
+  }
+
   Future<void> _loadVisibleNotifications() async {
     setState(() => _loading = true);
     try {
@@ -152,80 +205,96 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                       }
                                     }
                                   },
-                                  child: Card(
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 0,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12.0,
                                     ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 8,
-                                        horizontal: 8,
+                                    child: Card(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.notifications,
-                                            color: Colors.red,
-                                            size: 40,
-                                          ),
-                                          const VerticalDivider(
-                                            width: 16,
-                                            thickness: 1,
-                                          ),
-                                          Expanded(
-                                            child: Column(
+                                      elevation: 4,
+                                      color: Colors.white,
+                                      margin: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(12.0),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: BoxDecoration(
+                                                color: Colors.red[50],
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.notifications,
+                                                color: Colors.red,
+                                                size: 26,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    (notif['message'] ??
+                                                            notif['msg'] ??
+                                                            '')
+                                                        .toString(),
+                                                    style: const TextStyle(
+                                                      fontSize: 14,
+                                                      color: Colors.black87,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  Text(
+                                                    (notif['title'] ?? '')
+                                                        .toString(),
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Column(
                                               crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                                  CrossAxisAlignment.end,
                                               children: [
                                                 Text(
-                                                  (notif['message'] ??
-                                                          notif['msg'] ??
-                                                          '')
-                                                      .toString(),
+                                                  _formatTimestamp(
+                                                    notif['time'] ??
+                                                        notif['created_at'] ??
+                                                        notif['date'],
+                                                  ),
                                                   style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
                                                     fontSize: 14,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const SizedBox(height: 6),
                                                 Text(
-                                                  (notif['title'] ?? '')
+                                                  (notif['date'] ?? '')
                                                       .toString(),
                                                   style: const TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 15,
+                                                    fontSize: 12,
+                                                    color: Colors.black54,
                                                   ),
                                                 ),
                                               ],
                                             ),
-                                          ),
-                                          const VerticalDivider(
-                                            width: 16,
-                                            thickness: 1,
-                                          ),
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                              Text(
-                                                (notif['time'] ??
-                                                        notif['created_at'] ??
-                                                        '')
-                                                    .toString(),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 16,
-                                                ),
-                                              ),
-                                              Text(
-                                                (notif['date'] ?? '')
-                                                    .toString(),
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),

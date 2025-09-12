@@ -90,6 +90,15 @@ class _CategorySectionState extends State<CategorySection> {
                 final rawBadge = e['badge_url'] ?? e['badge'] ?? '';
                 final badgeNorm = _normalizeImage(rawBadge);
 
+                // Force the tutor border asset for featured tutors when we have a tutor id
+                const tutorAsset = 'assets/images/profile_icons/tutor_border.png';
+                final resolvedBorder = (tutorId.isNotEmpty)
+                    ? tutorAsset
+                    : (borderNorm['value'] ?? '');
+                final resolvedBorderIsNetwork = (tutorId.isNotEmpty)
+                    ? false
+                    : (borderNorm['isNetwork'] == true);
+
                 return {
                   'id': tutorId,
                   // keep original tutor_id (table id) when available
@@ -98,8 +107,8 @@ class _CategorySectionState extends State<CategorySection> {
                   'category': category.isNotEmpty ? category : 'General',
                   'image': norm['value'] ?? '',
                   'isNetwork': norm['isNetwork'] == true,
-                  'border': borderNorm['value'] ?? '',
-                  'borderIsNetwork': borderNorm['isNetwork'] == true,
+                  'border': resolvedBorder,
+                  'borderIsNetwork': resolvedBorderIsNetwork,
                   'badge': badgeNorm['value'] ?? '',
                   'badgeIsNetwork': badgeNorm['isNetwork'] == true,
                   'onTap': () {
@@ -409,25 +418,12 @@ class _CategorySectionState extends State<CategorySection> {
           child: Column(
             children: [
               SizedBox(
-                width: 92,
-                height: 92,
+                width: 100,
+                height: 100,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    if (borderPath.isNotEmpty)
-                      SizedBox(
-                        width: 92,
-                        height: 92,
-                        child: RemoteAsset(
-                          borderPath,
-                          backendBase:
-                              dotenv.env['API_BASE_URL'] ??
-                              'http://localhost:3000',
-                          width: 92,
-                          height: 92,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
+                    // Draw the profile image first so it sits behind the decorative border
                     // If this tile corresponds to the logged-in user, prefer the
                     // globally-notified profile pic so updates appear instantly.
                     FutureBuilder<String?>(
@@ -442,17 +438,17 @@ class _CategorySectionState extends State<CategorySection> {
                             tileId.isNotEmpty &&
                             currentUserId == tileId;
                         final imageWidget = ClipRRect(
-                          borderRadius: BorderRadius.circular(40),
+                          borderRadius: BorderRadius.circular(42),
                           child: SizedBox(
-                            width: 80,
-                            height: 80,
+                            width: 84,
+                            height: 84,
                             child: RemoteAsset(
                               imagePath,
                               backendBase:
                                   dotenv.env['API_BASE_URL'] ??
                                   'http://localhost:3000',
-                              width: 80,
-                              height: 80,
+                              width: 84,
+                              height: 84,
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -464,22 +460,21 @@ class _CategorySectionState extends State<CategorySection> {
                         return ValueListenableBuilder<String?>(
                           valueListenable: ProfileNotifier.profilePic,
                           builder: (c, pic, _) {
-                            final effective =
-                                (pic != null && pic.isNotEmpty)
-                                    ? pic
-                                    : imagePath;
+                            final effective = (pic != null && pic.isNotEmpty)
+                                ? pic
+                                : imagePath;
                             return ClipRRect(
-                              borderRadius: BorderRadius.circular(40),
+                              borderRadius: BorderRadius.circular(42),
                               child: SizedBox(
-                                width: 80,
-                                height: 80,
+                                width: 84,
+                                height: 84,
                                 child: RemoteAsset(
                                   effective,
                                   backendBase:
                                       dotenv.env['API_BASE_URL'] ??
                                       'http://localhost:3000',
-                                  width: 80,
-                                  height: 80,
+                                  width: 84,
+                                  height: 84,
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -488,6 +483,25 @@ class _CategorySectionState extends State<CategorySection> {
                         );
                       },
                     ),
+
+                    // Decorative border drawn on top so it frames the profile picture
+                    if (borderPath.isNotEmpty)
+                      ClipOval(
+                        child: SizedBox(
+                          width: 100,
+                          height: 100,
+                          child: RemoteAsset(
+                            borderPath,
+                            backendBase:
+                                dotenv.env['API_BASE_URL'] ??
+                                'http://localhost:3000',
+                            width: 100,
+                            height: 100,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+
                     if (badgePath.isNotEmpty)
                       Positioned(
                         right: 0,

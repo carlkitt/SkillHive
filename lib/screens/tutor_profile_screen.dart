@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:skillhive/services/booking_service.dart';
 import 'package:skillhive/screens/create_session_screen.dart';
 import 'package:skillhive/screens/category/recommend_category_screen.dart';
+import 'package:skillhive/widgets/remote_asset.dart';
 
 /// TutorProfileScreen
 /// A feature-rich tutor profile screen that shows: header with avatar,
@@ -101,6 +102,50 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
     }
   }
 
+  // Helper to determine if the current logged-in user is a tutor
+  Future<bool> _isCurrentUserTutor() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawCandidates = <String?>[
+        prefs.getString('role'),
+        prefs.getString('user_role'),
+        prefs.getString('user_type'),
+        prefs.getString('account_type'),
+        prefs.getString('type'),
+        prefs.getString('status'),
+        prefs.getString('role_label'),
+      ];
+      String normalized(String? s) => (s ?? '').toString().trim().toLowerCase();
+      for (final c in rawCandidates) {
+        final n = normalized(c);
+        if (n.contains('tutor') || n.contains('teacher')) return true;
+      }
+      // check JSON blobs
+      final jsonBlobs = <String?>[
+        prefs.getString('user'),
+        prefs.getString('profile'),
+      ];
+      for (final blob in jsonBlobs) {
+        if (blob == null || blob.isEmpty) continue;
+        try {
+          final Map<String, dynamic> m = jsonDecode(blob);
+          final roleVal =
+              (m['role'] ?? m['type'] ?? m['user_type'] ?? '').toString();
+          final n = normalized(roleVal);
+          if (n.contains('tutor') || n.contains('teacher')) return true;
+        } catch (_) {}
+      }
+      // explicit flags
+      final neg =
+          (prefs.getString('is_tutor') ?? prefs.getString('isTutor') ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+      if (neg == '1' || neg == 'true' || neg == 'yes') return true;
+    } catch (_) {}
+    return false;
+  }
+
   Widget _buildHeader(BuildContext context) {
     return Container(
       height: 180,
@@ -109,50 +154,83 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
       child: Row(
         children: [
           // Avatar with ring and verified badge
-          Stack(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Colors.orange, Colors.pinkAccent],
+          // Use a FutureBuilder to decide whether to show the special tutor border
+          FutureBuilder<bool>(
+            future: _isCurrentUserTutor(),
+            builder: (ctx, roleSnap) {
+              final isTutorUser = roleSnap.data == true;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Profile image (always behind the decorative border)
+                  Container(
+                    padding: const EdgeInsets.all(0),
+                    child: CircleAvatar(
+                      radius: 44,
+                      backgroundColor: Colors.white,
+                      backgroundImage: profileImageProvider(
+                        widget.tutor.profileUrl,
+                      ),
+                      child:
+                          profileImageProvider(widget.tutor.profileUrl) == null
+                              ? const Icon(
+                                Icons.person,
+                                size: 48,
+                                color: Colors.grey,
+                              )
+                              : null,
+                    ),
                   ),
-                ),
-                child: CircleAvatar(
-                  radius: 44,
-                  backgroundColor: Colors.white,
-                  backgroundImage: profileImageProvider(
-                    widget.tutor.profileUrl,
+
+                  // If the current logged-in user is a tutor, overlay the tutor_border
+                  if (isTutorUser)
+                    SizedBox(
+                      width: 110,
+                      height: 110,
+                      child: RemoteAsset(
+                        'assets/images/profile_icons/tutor_border.png',
+                        backendBase: dotenv.env['API_BASE_URL'] ?? '',
+                        width: 110,
+                        height: 110,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  else
+                    // fallback decorative gradient ring for non-tutor viewers
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [Colors.orange, Colors.pinkAccent],
+                        ),
+                      ),
+                      child: SizedBox(width: 88, height: 88),
+                    ),
+
+                  Positioned(
+                    bottom: 2,
+                    right: 2,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.yellow[700]!,
+                          width: 2,
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: const Icon(
+                        Icons.verified,
+                        size: 16,
+                        color: Colors.black,
+                      ),
+                    ),
                   ),
-                  child:
-                      profileImageProvider(widget.tutor.profileUrl) == null
-                          ? const Icon(
-                            Icons.person,
-                            size: 48,
-                            color: Colors.grey,
-                          )
-                          : null,
-                ),
-              ),
-              Positioned(
-                bottom: 2,
-                right: 2,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.yellow[700]!, width: 2),
-                  ),
-                  padding: const EdgeInsets.all(4),
-                  child: const Icon(
-                    Icons.verified,
-                    size: 16,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
           const SizedBox(width: 12),
           // Title and small actions

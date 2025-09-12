@@ -162,23 +162,8 @@ class UserProfileSection extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  Column(
-                    children: [
-                      SizedBox(
-                        width: 50,
-                        height: 50,
-                        child: RemoteAsset(
-                          'assets/images/skillhive_logo.png',
-                          backendBase:
-                              dotenv.env['API_BASE_URL'] ??
-                              'http://localhost:3000',
-                          width: 50,
-                          height: 50,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ],
-                  ),
+                  // Logo removed as requested; keep small spacing
+                  const SizedBox(width: 8),
                 ],
               ),
             ),

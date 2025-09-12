@@ -26,6 +26,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Map<String, String>> _searchResults = [];
   List<String> _suggestions = [];
   late Future<Map<String, String>> _headerUrlsFuture;
+  late Future<String?> _borderFuture;
 
   @override
   void initState() {
@@ -35,13 +36,49 @@ class _SearchScreenState extends State<SearchScreen> {
       _onSearchChanged(_searchController.text);
     });
     _headerUrlsFuture = _loadHeaderImages();
+    _borderFuture = _loadBorderForUser();
+  }
+
+  // Normalize image value to a full URL or asset path (consistent with profile_screen)
+  String _normalizeImageValue(dynamic raw) {
+    if (raw == null) return '';
+    final s = raw.toString();
+    if (s.isEmpty || s == 'NULL') return '';
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    final base = dotenv.env['API_BASE_URL'] ?? '';
+    final assetIndex = s.indexOf('assets/');
+    if (assetIndex != -1) {
+      final assetPath = s.substring(assetIndex);
+      final sep = base.endsWith('/') ? '' : '/';
+      if (base.isNotEmpty) return '$base$sep$assetPath';
+      return assetPath;
+    }
+    if (s.startsWith('/')) {
+      final trimmed =
+          base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+      if (trimmed.isEmpty) return s.replaceFirst(RegExp(r'^/+'), '');
+      return '$trimmed$s';
+    }
+    if (s.contains('uploads') ||
+        s.endsWith('.png') ||
+        s.endsWith('.jpg') ||
+        s.endsWith('.jpeg')) {
+      final sep = base.endsWith('/') ? '' : '/';
+      if (base.isEmpty) return s;
+      return '$base$sep$s';
+    }
+    return '';
   }
 
   Future<Map<String, String>> _loadHeaderImages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null || userId.isEmpty) return {};
+
+    String profileUrl = '';
+    String badgeUrl = '';
+
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final userId = prefs.getString('user_id');
-      if (userId == null || userId.isEmpty) return {};
       final resp = await http.get(
         Uri.parse('${dotenv.env['API_BASE_URL']}/api/user/$userId'),
       );
@@ -51,19 +88,47 @@ class _SearchScreenState extends State<SearchScreen> {
             (decoded is Map && decoded.containsKey('user'))
                 ? decoded['user']
                 : decoded;
-        return {
-          'profileUrl':
-              (user['profile_pic_url'] ?? user['profile_pic'] ?? '').toString(),
-          'borderUrl':
-              (user['profile_border_url'] ?? user['profile_border'] ?? '')
-                  .toString(),
-          'badgeUrl': (user['badge_url'] ?? user['badge'] ?? '').toString(),
-        };
+        profileUrl = _normalizeImageValue(
+          user['profile_pic_url'] ?? user['profile_pic'] ?? '',
+        );
+        badgeUrl = _normalizeImageValue(
+          user['badge_url'] ?? user['badge'] ?? '',
+        );
       }
-    } catch (e) {
-      // ignore and fall back to assets
+    } catch (_) {
+      // ignore and fall back to inventory or asset
     }
-    return {};
+
+    return {'profileUrl': profileUrl, 'badgeUrl': badgeUrl};
+  }
+
+  Future<String?> _loadBorderForUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id');
+    if (userId == null || userId.isEmpty) return null;
+    try {
+      final resp = await http.get(
+        Uri.parse('${dotenv.env['API_BASE_URL']}/api/inventory/$userId'),
+      );
+      if (resp.statusCode != 200) return null;
+      final invData = jsonDecode(resp.body) as Map<String, dynamic>?;
+      final borders = invData?['borders'] as List? ?? [];
+      for (final dynamic b in borders) {
+        try {
+          final onUse = (b['on_use'] ?? b['onUse'] ?? 0);
+          if (int.tryParse(onUse.toString()) == 1) {
+            final img = b['image_url'] ?? b['image'] ?? '';
+            final val = _normalizeImageValue(img);
+            if (val.isNotEmpty) return val;
+          }
+        } catch (_) {
+          continue;
+        }
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
   }
 
   void _onSearchChanged(String query) {
@@ -136,21 +201,41 @@ class _SearchScreenState extends State<SearchScreen> {
                                   : (urls['profileUrl']?.isNotEmpty == true
                                       ? urls['profileUrl']
                                       : learnerProfilePicture);
-                          return AppHeader(
-                            searchController: _searchController,
-                            isSearchScreen: true, // Writable search bar
-                            onCartTap: () {
-                              Navigator.pushNamed(context, '/hivecart');
+
+                          return FutureBuilder<String?>(
+                            future: _borderFuture,
+                            builder: (context, borderSnap) {
+                              String borderToUse = learnerProfileBorder;
+                              if (borderSnap.connectionState ==
+                                  ConnectionState.waiting) {
+                                borderToUse =
+                                    urls['borderUrl']?.isNotEmpty == true
+                                        ? urls['borderUrl']!
+                                        : learnerProfileBorder;
+                              } else if (borderSnap.hasData &&
+                                  borderSnap.data!.isNotEmpty) {
+                                borderToUse = borderSnap.data!;
+                              } else {
+                                borderToUse =
+                                    urls['borderUrl']?.isNotEmpty == true
+                                        ? urls['borderUrl']!
+                                        : learnerProfileBorder;
+                              }
+
+                              return AppHeader(
+                                searchController: _searchController,
+                                isSearchScreen: true, // Writable search bar
+                                onCartTap: () {
+                                  Navigator.pushNamed(context, '/hivecart');
+                                },
+                                profileUrl: effectiveProfile,
+                                borderUrl: borderToUse,
+                                badgeUrl:
+                                    urls['badgeUrl']?.isNotEmpty == true
+                                        ? urls['badgeUrl']
+                                        : learnerBadge,
+                              );
                             },
-                            profileUrl: effectiveProfile,
-                            borderUrl:
-                                urls['borderUrl']?.isNotEmpty == true
-                                    ? urls['borderUrl']
-                                    : learnerProfileBorder,
-                            badgeUrl:
-                                urls['badgeUrl']?.isNotEmpty == true
-                                    ? urls['badgeUrl']
-                                    : learnerBadge,
                           );
                         },
                       );

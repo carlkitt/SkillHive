@@ -29,6 +29,39 @@ class RemoteAsset extends StatelessWidget {
     // assetKey is used when calling Image.asset (must not start with a '/').
     final assetKey = raw.replaceFirst(RegExp(r'^/+'), '');
 
+    Widget fallbackWidget() {
+      // If there's a valid packaged asset key, use it; otherwise show a neutral placeholder
+      if (assetKey.isNotEmpty) {
+        return Image.asset(assetKey, width: width, height: height, fit: fit);
+      }
+      // Neutral placeholder: a circular grey box with an icon, sized to requested dimensions
+      final w = width ?? 48.0;
+      final h = height ?? 48.0;
+      return SizedBox(
+        width: w,
+        height: h,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.grey[300],
+            shape: BoxShape.rectangle,
+            borderRadius: BorderRadius.circular((w < h ? w : h) * 0.12),
+          ),
+          child: Center(
+            child: Icon(
+              Icons.broken_image,
+              color: Colors.grey[700],
+              size: (w < h ? w : h) * 0.5,
+            ),
+          ),
+        ),
+      );
+    }
+
+    // If src is empty, immediately return fallback to avoid Image.asset("") errors
+    if (raw.isEmpty) {
+      return fallbackWidget();
+    }
+
     // Handle local file URIs like file:// and absolute Windows paths
     if (raw.startsWith('file://')) {
       try {
@@ -49,9 +82,7 @@ class RemoteAsset extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        errorBuilder:
-            (_, __, ___) =>
-                Image.asset(assetKey, width: width, height: height, fit: fit),
+        errorBuilder: (_, __, ___) => fallbackWidget(),
       );
     }
 
@@ -59,7 +90,7 @@ class RemoteAsset extends StatelessWidget {
     if (assetKey.startsWith('assets/')) {
       // If backendBase is empty, just use bundled asset
       if (backendBase.isEmpty) {
-        return Image.asset(assetKey, width: width, height: height, fit: fit);
+        return fallbackWidget();
       }
 
       // Build backend URL robustly. Normalize backendBase to ensure it has
@@ -106,12 +137,12 @@ class RemoteAsset extends StatelessWidget {
           print(
             'RemoteAsset: failed to load $url, falling back to packaged asset $assetKey',
           );
-          return Image.asset(assetKey, width: width, height: height, fit: fit);
+          return fallbackWidget();
         },
       );
     }
 
     // Otherwise assume it's a packaged asset identifier (without leading slash)
-    return Image.asset(assetKey, width: width, height: height, fit: fit);
+    return fallbackWidget();
   }
 }
