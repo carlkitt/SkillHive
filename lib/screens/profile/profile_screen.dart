@@ -426,13 +426,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 16),
 
                   GestureDetector(
-                    onTap:
-                        () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const TutorVideoCallScreen(),
-                          ),
-                        ),
                     child: Card(
                       margin: const EdgeInsets.symmetric(horizontal: 16),
                       child: Padding(

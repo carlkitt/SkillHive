@@ -1,6 +1,7 @@
 const request = require('supertest');
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const { expect } = require('chai');
 
 describe('Tutor Bookings API (mock DB)', function() {
   let app;
@@ -59,7 +60,8 @@ describe('Tutor Bookings API (mock DB)', function() {
     const userPath = path.join(__dirname, '..', 'src', 'models', 'user.js');
     require.cache[require.resolve(userPath)] = { id: userPath, filename: userPath, loaded: true, exports: { pool: mockPool } };
     // Mount route
-    const tutorBookingsRouter = require('../src/routes/tutor_bookings');
+  try { delete require.cache[require.resolve('../src/routes/tutor_bookings')]; } catch (e) {}
+  const tutorBookingsRouter = require('../src/routes/tutor_bookings');
     app = express();
     app.use(express.json());
     app.use('/api', tutorBookingsRouter);

@@ -45,6 +45,7 @@ const tutorBookingsRoutes = require('./routes/tutor_bookings');
 const notificationsRoutes = require('./routes/notifications');
 const categoriesRoutes = require('./routes/categories');
 const recommendedCategoriesRoutes = require('./routes/recommended_categories');
+const sessionRoutes = require('./routes/session');
 
 // =======================
 // App Setup
@@ -136,6 +137,7 @@ mountRoute('/api/recommended_categories', './routes/recommended_categories', 're
 mountRoute('/api/bookings', './routes/bookings', 'bookingsRoutes');
 mountRoute('/api', './routes/tutor_bookings', 'tutorBookingsRoutes');
 mountRoute('/api/notifications', './routes/notifications', 'notificationsRoutes');
+mountRoute('/api/session', './routes/session', 'sessionRoutes');
 // Uploads (images etc.) from admin/php or other services
 mountRoute('/api/upload', './routes/upload', 'uploadRoutes');
 
@@ -178,10 +180,15 @@ async function ensureConversationTables() {
 }
 
 const PORT = process.env.PORT || 3000;
-ensureConversationTables().then(() => {
-    // Bind to 0.0.0.0 so server is reachable via localhost and LAN IPs
-    server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
-}).catch(err => {
-    console.error('Startup error ensuring tables:', err && err.message ? err.message : err);
-    server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
-});
+// Export app for tests
+module.exports = app;
+
+// If this file is run directly, start the server. When required by tests, do not bind the port.
+if (require.main === module) {
+    ensureConversationTables().then(() => {
+        server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
+    }).catch(err => {
+        console.error('Startup error ensuring tables:', err && err.message ? err.message : err);
+        server.listen(PORT, '0.0.0.0', () => console.log(`Backend running on http://0.0.0.0:${PORT}`));
+    });
+}

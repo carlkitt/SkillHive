@@ -13,7 +13,22 @@ Future<void> _requestPermissions() async {
 }
 
 class TutorVideoCallScreen extends StatefulWidget {
-  const TutorVideoCallScreen({Key? key}) : super(key: key);
+  final String sessionId;
+  final String? sessionTitle;
+  final String? tutorName;
+  final String? tutorProfileUrl;
+  final String? currentUserName;
+  final List<Map<String, dynamic>> participants;
+
+  const TutorVideoCallScreen({
+    Key? key,
+    required this.sessionId,
+    this.sessionTitle,
+    this.tutorName,
+    this.tutorProfileUrl,
+    this.currentUserName,
+    this.participants = const [],
+  }) : super(key: key);
 
   @override
   State<TutorVideoCallScreen> createState() => _TutorVideoCallScreenState();
@@ -22,6 +37,7 @@ class TutorVideoCallScreen extends StatefulWidget {
 class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
   bool micOn = true;
   bool camOn = true;
+  String currentUserName = '';
 
   // Tutor info (populated from current logged-in user where possible)
   Map<String, dynamic> tutor = {
@@ -63,9 +79,38 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
   @override
   void initState() {
     super.initState();
-    // Request permissions, then load current user and join meeting.
-    _requestPermissions().then((_) {
-      _loadCurrentUser().whenComplete(() => _joinMeeting());
+    // Initialize tutor and participants from passed-in data when available.
+    try {
+      if (widget.tutorName != null && widget.tutorName!.isNotEmpty) {
+        tutor['name'] = widget.tutorName!;
+      }
+      if (widget.tutorProfileUrl != null &&
+          widget.tutorProfileUrl!.isNotEmpty) {
+        tutor['profile'] = widget.tutorProfileUrl!;
+      }
+    } catch (_) {}
+
+    if (widget.participants.isNotEmpty) {
+      // Convert incoming participants to the learners list shape where possible.
+      try {
+        learners.clear();
+        for (final p in widget.participants) {
+          learners.add({
+            'name': p['name'] ?? p['full_name'] ?? 'Student',
+            'profile': p['profile'] ?? p['profile_pic_url'] ?? '',
+            'badge': Icons.emoji_events,
+            'color': Colors.blue,
+            'online': p['online'] ?? true,
+            'muted': p['muted'] ?? false,
+          });
+        }
+      } catch (_) {}
+    }
+
+    // Request permissions, then load current user (for display name) and join meeting.
+    _requestPermissions().then((_) async {
+      await _loadCurrentUser();
+      _joinMeeting();
     });
   }
 
@@ -98,8 +143,19 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
               .toString();
 
       setState(() {
-        if (name.isNotEmpty) tutor['name'] = name;
-        if (profile.isNotEmpty) tutor['profile'] = profile;
+        // store the logged-in user's name for use as the meeting display name
+        if (name.isNotEmpty) currentUserName = name;
+        // only override tutor display if tutor info is missing
+        if ((tutor['name'] == null ||
+                (tutor['name'] is String &&
+                    (tutor['name'] as String).isEmpty)) &&
+            name.isNotEmpty)
+          tutor['name'] = name;
+        if (profile.isNotEmpty &&
+            (tutor['profile'] == null ||
+                (tutor['profile'] is String &&
+                    (tutor['profile'] as String).isEmpty)))
+          tutor['profile'] = profile;
       });
       // Initialize global profile notifier so other widgets update instantly
       try {
@@ -112,9 +168,22 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
   }
 
   void _joinMeeting() {
+    // Derive a room name from session title or id to allow per-session rooms.
+    final raw =
+        (widget.sessionTitle != null && widget.sessionTitle!.isNotEmpty)
+            ? widget.sessionTitle!
+            : widget.sessionId;
+    // sanitize: remove spaces and non-alphanumerics, keep it reasonably short
+    final sanitized = raw.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toLowerCase();
+    final room = 'skillhive_${sanitized}';
+
+    final displayName =
+        (currentUserName.isNotEmpty)
+            ? currentUserName
+            : (tutor['name'] ?? 'You');
     final options = JitsiMeetingOptions(
-      roomNameOrUrl: "SkillHiveJavaFundamentalsRoom",
-      userDisplayName: tutor['name'],
+      roomNameOrUrl: room,
+      userDisplayName: displayName,
       isAudioMuted: !micOn,
       isVideoMuted: !camOn,
     );
@@ -135,11 +204,7 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
     // JitsiMeetWrapper.setVideoMuted(!camOn); // Method does not exist in the plugin
   }
 
-  @override
-  void dispose() {
-    // JitsiMeetWrapper.leaveMeeting(); // Method does not exist in the plugin
-    super.dispose();
-  }
+  // ...existing code...
 
   @override
   Widget build(BuildContext context) {

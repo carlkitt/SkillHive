@@ -15,12 +15,18 @@ router.get('/tutors/:tutorId/sessions/:sessionId/bookings', requireTutor, async 
   const sessionId = parseInt(req.params.sessionId, 10);
   try {
     const conn = await pool.getConnection();
+    // Determine available_times schema: prefer starts_at/ends_at, otherwise fall back to day/time
+    const [cols] = await conn.query('SHOW COLUMNS FROM available_times');
+    const colNames = (cols || []).map(c => c.Field);
+    const slotStart = colNames.includes('starts_at') ? 'at.starts_at' : (colNames.includes('day') ? 'at.day' : 'NULL');
+    const slotEnd = colNames.includes('ends_at') ? 'at.ends_at' : (colNames.includes('time') ? 'at.time' : 'NULL');
+
     const sql = `
       SELECT
         b.id AS booking_id,
         b.available_time_id,
-        at.starts_at AS slot_start,
-        at.ends_at AS slot_end,
+        ${slotStart} AS slot_start,
+        ${slotEnd} AS slot_end,
         b.user_id AS student_user_id,
         u.full_name AS student_name,
         u.profile_pic_url,
@@ -38,7 +44,7 @@ router.get('/tutors/:tutorId/sessions/:sessionId/bookings', requireTutor, async 
       LEFT JOIN users u ON u.student_id_no = b.user_id
       WHERE b.session_id = ?
         AND s.tutor_id = ?
-      ORDER BY at.starts_at ASC, b.booked_at ASC;
+      ORDER BY ${slotStart} ASC, b.booked_at ASC;
     `;
     const [rows] = await conn.query(sql, [sessionId, tutorId]);
     conn.release();

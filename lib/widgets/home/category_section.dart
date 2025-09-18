@@ -91,13 +91,16 @@ class _CategorySectionState extends State<CategorySection> {
                 final badgeNorm = _normalizeImage(rawBadge);
 
                 // Force the tutor border asset for featured tutors when we have a tutor id
-                const tutorAsset = 'assets/images/profile_icons/tutor_border.png';
-                final resolvedBorder = (tutorId.isNotEmpty)
-                    ? tutorAsset
-                    : (borderNorm['value'] ?? '');
-                final resolvedBorderIsNetwork = (tutorId.isNotEmpty)
-                    ? false
-                    : (borderNorm['isNetwork'] == true);
+                const tutorAsset =
+                    'assets/images/profile_icons/tutor_border.png';
+                final resolvedBorder =
+                    (tutorId.isNotEmpty)
+                        ? tutorAsset
+                        : (borderNorm['value'] ?? '');
+                final resolvedBorderIsNetwork =
+                    (tutorId.isNotEmpty)
+                        ? false
+                        : (borderNorm['isNetwork'] == true);
 
                 return {
                   'id': tutorId,
@@ -379,6 +382,7 @@ class _CategorySectionState extends State<CategorySection> {
     return InkWell(
       onTap: onTap,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           RemoteAsset(
             imagePath,
@@ -416,6 +420,7 @@ class _CategorySectionState extends State<CategorySection> {
         child: InkWell(
           onTap: onTap,
           child: Column(
+            mainAxisSize: MainAxisSize.max,
             children: [
               SizedBox(
                 width: 100,
@@ -460,9 +465,10 @@ class _CategorySectionState extends State<CategorySection> {
                         return ValueListenableBuilder<String?>(
                           valueListenable: ProfileNotifier.profilePic,
                           builder: (c, pic, _) {
-                            final effective = (pic != null && pic.isNotEmpty)
-                                ? pic
-                                : imagePath;
+                            final effective =
+                                (pic != null && pic.isNotEmpty)
+                                    ? pic
+                                    : imagePath;
                             return ClipRRect(
                               borderRadius: BorderRadius.circular(42),
                               child: SizedBox(
@@ -524,18 +530,26 @@ class _CategorySectionState extends State<CategorySection> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                category,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+              Flexible(
+                child: Text(
+                  category,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 10, color: Colors.grey),
+              Flexible(
+                child: Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                ),
               ),
             ],
           ),

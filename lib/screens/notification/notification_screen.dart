@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '/widgets/app_bottom_nav.dart';
 import 'package:skillhive/data/notification_mock_data.dart'; // kept for fallback
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/services/notification_service.dart';
+import 'package:skillhive/services/session_service.dart';
+import 'package:skillhive/screens/tutor/waiting_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:skillhive/providers/notification_count_provider.dart';
 import 'package:skillhive/widgets/floating_mission.dart'; // <-- Add this import
@@ -79,7 +84,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   Future<void> _loadVisibleNotifications() async {
-    setState(() => _loading = true);
+    if (mounted) setState(() => _loading = true);
     try {
       final prefs = await SharedPreferences.getInstance();
       final userIdStr =
@@ -97,11 +102,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
             final target = (n['user_id'] ?? n['userId'] ?? '').toString();
             return target == uid || target == '';
           }).toList();
-      setState(
-        () =>
-            visibleNotifications =
-                filtered.map((e) => Map<String, dynamic>.from(e)).toList(),
-      );
+      if (mounted) {
+        setState(
+          () =>
+              visibleNotifications =
+                  filtered.map((e) => Map<String, dynamic>.from(e)).toList(),
+        );
+      }
     } catch (e) {
       // fallback to mock data on error
       final prefs = await SharedPreferences.getInstance();
@@ -113,13 +120,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
             final target = n['user_id']?.toString() ?? '';
             return target == uid || target == '';
           }).toList();
-      setState(
-        () =>
-            visibleNotifications =
-                filtered.map((e) => Map<String, dynamic>.from(e)).toList(),
-      );
+      if (mounted) {
+        setState(
+          () =>
+              visibleNotifications =
+                  filtered.map((e) => Map<String, dynamic>.from(e)).toList(),
+        );
+      }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -188,22 +197,78 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                       nidInt = nidRaw;
                                     else if (nidRaw is String)
                                       nidInt = int.tryParse(nidRaw);
-                                    if (nidInt != null) {
-                                      try {
-                                        await NotificationService.markAsRead(
-                                          nidInt,
-                                        );
-                                        await _loadVisibleNotifications();
-                                        try {
-                                          final notifier = Provider.of<
-                                            NotificationCountProvider
-                                          >(context, listen: false);
-                                          await notifier.refresh();
-                                        } catch (_) {}
-                                      } catch (e) {
-                                        // ignore
+
+                                    // If notification relates to a session or available_time, open waiting screen
+                                    final payload =
+                                        notif['payload'] ?? notif['data'] ?? {};
+                                    dynamic sessionId;
+                                    dynamic availableTimeId;
+                                    try {
+                                      if (payload is String) {
+                                        final parsed = jsonDecode(payload);
+                                        if (parsed is Map) {
+                                          sessionId =
+                                              parsed['session_id'] ??
+                                              parsed['sessionId'];
+                                          availableTimeId =
+                                              parsed['available_time_id'] ??
+                                              parsed['availableTimeId'];
+                                        }
+                                      } else if (payload is Map) {
+                                        sessionId =
+                                            payload['session_id'] ??
+                                            payload['sessionId'];
+                                        availableTimeId =
+                                            payload['available_time_id'] ??
+                                            payload['availableTimeId'];
                                       }
+                                    } catch (_) {}
+
+                                    // Mark as read in background (do not await navigation)
+                                    if (nidInt != null) {
+                                      NotificationService.markAsRead(nidInt)
+                                          .then((_) async {
+                                            if (!mounted) return;
+                                            await _loadVisibleNotifications();
+                                            try {
+                                              if (!mounted) return;
+                                              final notifier = Provider.of<
+                                                NotificationCountProvider
+                                              >(context, listen: false);
+                                              await notifier.refresh();
+                                            } catch (_) {}
+                                          })
+                                          .catchError((_) {});
                                     }
+
+                                    // Immediately navigate to a lightweight loader which will resolve the session
+                                    int? sid;
+                                    if (sessionId != null)
+                                      sid = int.tryParse(sessionId.toString());
+                                    final int? atid =
+                                        availableTimeId != null
+                                            ? int.tryParse(
+                                              availableTimeId.toString(),
+                                            )
+                                            : null;
+                                    final relatedId =
+                                        notif['related_id'] ??
+                                        notif['relatedId'] ??
+                                        notif['related'];
+
+                                    if (!mounted) return;
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder:
+                                            (_) => _WaitingScreenLauncher(
+                                              initialSessionId: sid,
+                                              availableTimeId: atid,
+                                              relatedId: relatedId,
+                                            ),
+                                      ),
+                                    );
+                                    return;
                                   },
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -330,6 +395,111 @@ class _NotificationScreenState extends State<NotificationScreen> {
               Navigator.pushReplacementNamed(context, '/profile');
             }
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _WaitingScreenLauncher extends StatefulWidget {
+  final int? initialSessionId;
+  final int? availableTimeId;
+  final dynamic relatedId;
+
+  const _WaitingScreenLauncher({
+    Key? key,
+    this.initialSessionId,
+    this.availableTimeId,
+    this.relatedId,
+  }) : super(key: key);
+
+  @override
+  State<_WaitingScreenLauncher> createState() => _WaitingScreenLauncherState();
+}
+
+class _WaitingScreenLauncherState extends State<_WaitingScreenLauncher> {
+  String _status = 'Loading session...';
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveAndNavigate();
+  }
+
+  Future<void> _resolveAndNavigate() async {
+    try {
+      int? sid = widget.initialSessionId;
+
+      // If we don't have a session id, try to resolve from availableTimeId via debug endpoint
+      if (sid == null && widget.availableTimeId != null) {
+        final at = widget.availableTimeId!;
+        final env = dotenv.env['API_BASE_URL'];
+        final base =
+            env != null && env.isNotEmpty ? env : 'http://10.0.2.2:3000';
+        final url = '$base/api/bookings/debug/available/$at';
+        final resp = await http.get(Uri.parse(url));
+        if (resp.statusCode == 200) {
+          final decoded = jsonDecode(resp.body);
+          if (decoded is Map &&
+              decoded['bookings'] is List &&
+              decoded['bookings'].isNotEmpty) {
+            final first = decoded['bookings'][0];
+            final sidRaw = first['session_id'] ?? first['sessionId'];
+            if (sidRaw != null) sid = int.tryParse(sidRaw.toString());
+          }
+        }
+      }
+
+      // Fallback to relatedId booking lookup
+      if (sid == null && widget.relatedId != null) {
+        final url =
+            (dotenv.env['API_BASE_URL'] ?? 'http://10.0.2.2:3000') +
+            '/api/bookings/${widget.relatedId}';
+        final resp = await http.get(Uri.parse(url));
+        if (resp.statusCode == 200) {
+          final decoded = jsonDecode(resp.body);
+          if (decoded is Map && decoded['booking'] is Map) {
+            final bookingRow = decoded['booking'];
+            final sidRaw = bookingRow['session_id'] ?? bookingRow['sessionId'];
+            if (sidRaw != null) sid = int.tryParse(sidRaw.toString());
+          }
+        }
+      }
+
+      if (sid != null) {
+        setState(() => _status = 'Opening session...');
+        final sessionPayload = await SessionApi.loadSessionPayload(sid);
+        if (!mounted) return;
+        final screen = WaitingScreen.fromSession(sessionPayload);
+        Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => screen));
+        return;
+      }
+    } catch (e) {
+      print('WaitingScreenLauncher failed to resolve session: $e');
+    }
+
+    // If resolution failed, pop back.
+    if (mounted) {
+      setState(() => _status = 'Could not resolve session');
+      await Future.delayed(const Duration(seconds: 1));
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Joining...')),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 12),
+            Text(_status),
+          ],
         ),
       ),
     );

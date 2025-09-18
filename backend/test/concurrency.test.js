@@ -49,8 +49,9 @@ if (process.env.USE_MOCK_DB) {
       try { delete require.cache[require.resolve(utilPath)]; } catch(e){}
       require.cache[require.resolve(utilPath)] = { id: utilPath, filename: utilPath, loaded: true, exports: { pool: mockPool, query: async (p, q, r) => mockConn.query(q, r) } };
 
-      // mount bookings router
-      const bookingsRouter = require('../src/routes/bookings');
+  try { delete require.cache[require.resolve('../src/routes/bookings')]; } catch (e) {}
+  // mount bookings router
+  const bookingsRouter = require('../src/routes/bookings');
       app = express(); app.use(express.json()); app.use('/api/bookings', bookingsRouter);
     });
 

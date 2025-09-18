@@ -87,8 +87,10 @@ describe('Bookings API - voucher happy path (mock DB)', function() {
     try { delete require.cache[require.resolve(utilPath)]; } catch(e){}
     require.cache[require.resolve(utilPath)] = { id: utilPath, filename: utilPath, loaded: true, exports: { pool: mockPool, query: async (p, q, r) => mockConn.query(q, r) } };
 
-    // Now require the bookings router and mount it
-    const bookingsRouter = require('../src/routes/bookings');
+  // Ensure any cached bookings router is removed so our mocks are used
+  try { delete require.cache[require.resolve('../src/routes/bookings')]; } catch (e) {}
+  // Now require the bookings router and mount it
+  const bookingsRouter = require('../src/routes/bookings');
     app = express();
     app.use(express.json());
     app.use('/api/bookings', bookingsRouter);

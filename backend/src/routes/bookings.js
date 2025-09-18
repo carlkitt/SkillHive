@@ -4,6 +4,7 @@ const { pool } = require('../models/user') || require('../utils/mysqlQuery');
 const JWT_SECRET = require('../config/secret');
 
 const router = express.Router();
+const { tutorRespond } = require('../controllers/bookingController');
 
 // Helper: write full error stacks to a persistent log for debugging when console isn't available
 const fs = require('fs');
@@ -451,6 +452,10 @@ router.post('/', async (req, res) => {
 });
 
 module.exports = router;
+
+// Tutor respond endpoint (accept/reject a booking)
+// POST /api/bookings/:bookingId/respond
+router.post('/:bookingId/respond', tutorRespond);
 
 // Dev-only debug endpoint: list bookings for an available_time_id
 // Usage: GET /api/bookings/debug/available/:id
