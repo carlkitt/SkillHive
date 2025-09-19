@@ -469,6 +469,93 @@ class _WaitingScreenLauncherState extends State<_WaitingScreenLauncher> {
       if (sid != null) {
         setState(() => _status = 'Opening session...');
         final sessionPayload = await SessionApi.loadSessionPayload(sid);
+        // If we were given an availableTimeId, try to restrict students to those
+        // who booked that specific available time slot.
+        if (widget.availableTimeId != null) {
+          try {
+            final at = widget.availableTimeId!;
+            final env = dotenv.env['API_BASE_URL'];
+            final base = env != null && env.isNotEmpty ? env : 'http://10.0.2.2:3000';
+            final url = '$base/api/bookings/debug/available/$at';
+            final resp = await http.get(Uri.parse(url));
+            if (resp.statusCode == 200) {
+              final decoded = jsonDecode(resp.body);
+              final bookingRows = (decoded is Map && decoded['bookings'] is List)
+                  ? decoded['bookings'] as List
+                  : (decoded is List ? decoded : <dynamic>[]);
+
+              final found = <Map<String, dynamic>>[];
+              final userIds = <int>{};
+
+              for (final br in bookingRows) {
+                if (br is Map) {
+                  // try nested student/user map
+                  final maybeStudent = br['student'] ?? br['user'] ?? br['students'] ?? br['participant'];
+                  if (maybeStudent is Map) {
+                    found.add(Map<String, dynamic>.from(maybeStudent));
+                    continue;
+                  }
+
+                  // collect user_id for lookup
+                  final rawUid = br['user_id'] ?? br['userId'] ?? br['user'];
+                  if (rawUid is int) userIds.add(rawUid);
+                  else if (rawUid is String) {
+                    final parsed = int.tryParse(rawUid);
+                    if (parsed != null) userIds.add(parsed);
+                  }
+                }
+              }
+
+              // If we have user ids, try fetching their profiles (best-effort)
+              if (userIds.isNotEmpty) {
+                for (final uid in userIds) {
+                  try {
+                    final userCandidates = [
+                      '$base/api/users/$uid',
+                      '$base/api/user/$uid',
+                      '$base/api/users?id=$uid',
+                      '$base/api/users?user_id=$uid',
+                    ];
+                    for (final uurl in userCandidates) {
+                      try {
+                        final uresp = await http.get(Uri.parse(uurl));
+                        if (uresp.statusCode != 200) continue;
+                        final udec = jsonDecode(uresp.body);
+                        Map<String, dynamic>? userMap;
+                        if (udec is Map) {
+                          if (udec.containsKey('user') && udec['user'] is Map) userMap = Map<String, dynamic>.from(udec['user']);
+                          else if (udec.containsKey('data') && udec['data'] is Map) userMap = Map<String, dynamic>.from(udec['data']);
+                          else if (udec.containsKey('users') && udec['users'] is List && udec['users'].isNotEmpty) {
+                            final first = udec['users'][0];
+                            if (first is Map) userMap = Map<String, dynamic>.from(first);
+                          } else {
+                            userMap = Map<String, dynamic>.from(udec);
+                          }
+                        } else if (udec is List && udec.isNotEmpty && udec[0] is Map) {
+                          userMap = Map<String, dynamic>.from(udec[0]);
+                        }
+
+                        if (userMap != null) {
+                          found.add(userMap);
+                          break;
+                        }
+                      } catch (_) {}
+                    }
+                  } catch (_) {}
+                }
+              }
+
+              // Normalize found entries into the shape expected by WaitingScreen.fromSession
+              final normalized = found.map<Map<String, dynamic>>((p) {
+                final name = (p['full_name'] ?? p['student_name'] ?? p['name'] ?? p['user_name'] ?? '').toString();
+                final profile = (p['profile_pic_url'] ?? p['profile'] ?? p['avatar'] ?? p['image'] ?? '').toString();
+                return {'full_name': name, 'profile_pic_url': profile};
+              }).toList();
+
+              if (normalized.isNotEmpty) sessionPayload['students'] = normalized;
+            }
+          } catch (_) {}
+        }
         if (!mounted) return;
         final screen = WaitingScreen.fromSession(sessionPayload);
         Navigator.of(

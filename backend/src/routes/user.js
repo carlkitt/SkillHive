@@ -95,6 +95,65 @@ router.get('/:user_id/stats', async (req, res) => {
   }
 });
 
+// GET /api/user/:user_id/bookings
+// Return bookings for a user joined with available_times and sessions
+router.get('/:user_id/bookings', async (req, res) => {
+  const { user_id } = req.params;
+  try {
+    // bookings.user_id stores users.student_id_no in this schema. Allow callers
+    // to pass either the student_id_no OR the numeric users.user_id. If a
+    // users.user_id was provided, resolve its student_id_no and query by that.
+    let bookingUserId = user_id;
+    try {
+      const userRows = await query(pool, 'SELECT student_id_no FROM users WHERE user_id = ? LIMIT 1', [user_id]);
+      if (userRows && userRows.length > 0 && userRows[0].student_id_no) {
+        bookingUserId = userRows[0].student_id_no.toString();
+      }
+    } catch (e) {
+      // Non-fatal: if lookup fails we'll just use the provided param
+    }
+
+    const sql = `
+      SELECT b.*, at.topic_title AS at_topic_title, at.topic_description AS at_topic_description,
+             at.day AS at_day, at.time AS at_time, at.id AS at_id,
+             s.title AS s_title, s.price AS s_price, s.session_id AS s_id
+      FROM bookings b
+      LEFT JOIN available_times at ON at.id = b.available_time_id
+      LEFT JOIN sessions s ON s.session_id = b.session_id
+      WHERE b.user_id = ?
+      ORDER BY b.booked_at DESC
+      LIMIT 200
+    `;
+    const rows = await query(pool, sql, [bookingUserId]);
+
+    const mapped = (rows || []).map(r => {
+      // Create nested available_time and session objects for frontend convenience
+      const available_time = {
+        id: r.at_id || r.available_time_id || null,
+        topic_title: r.at_topic_title || r.topic_title || '',
+        topic_description: r.at_topic_description || r.topic_description || '',
+        day: r.at_day || r.day || '',
+        time: r.at_time || r.time || '',
+      };
+      const session = {
+        session_id: r.s_id || r.session_id || null,
+        title: r.s_title || r.title || '',
+        price: r.s_price || r.price || null,
+      };
+      // Return original booking fields plus nested objects
+      const out = Object.assign({}, r);
+      out.available_time = available_time;
+      out.session = session;
+      return out;
+    });
+
+    return res.json({ bookings: mapped });
+  } catch (err) {
+    console.error('Error fetching user bookings:', err);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // POST /api/user/status - update a user's status (requires Authorization Bearer token)
 router.post('/status', async (req, res) => {
   const auth = req.headers.authorization;
