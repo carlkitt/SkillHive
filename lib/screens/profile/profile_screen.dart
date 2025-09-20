@@ -278,6 +278,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return cloned;
   }
 
+  // Return human label for booking status
+  String _statusLabel(Map<String, dynamic> raw) {
+    final s = (raw['status'] ?? raw['booking_status'] ?? raw['state'] ?? '').toString().toLowerCase();
+    if (s == 'pending' || s == 'awaiting' || s == 'waiting') return 'Pending';
+    if (s == 'accepted' || s == 'accepted_by_tutor' || s == 'accept') return 'Accepted';
+    if (s == 'rejected' || s == 'declined') return 'Rejected';
+    if (s.isNotEmpty) return s[0].toUpperCase() + s.substring(1);
+    return 'Unknown';
+  }
+
+  // Return a color for the status badge
+  Color _statusColor(Map<String, dynamic> raw) {
+    final s = (raw['status'] ?? raw['booking_status'] ?? raw['state'] ?? '').toString().toLowerCase();
+    if (s == 'pending' || s == 'awaiting' || s == 'waiting') return Colors.orange;
+    if (s == 'accepted' || s == 'accepted_by_tutor' || s == 'accept') return Colors.green;
+    if (s == 'rejected' || s == 'declined') return Colors.red;
+    return Colors.grey;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -769,6 +788,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         } catch (_) {}
                                       }
 
+                                      // Determine booking status if available in raw
+                                      final status = (raw['status'] ?? raw['booking_status'] ?? raw['state'] ?? '').toString().toLowerCase();
+
+                                      // If pending, show waiting dialog
+                                      if (status == 'pending' || status == 'awaiting' || status == 'waiting') {
+                                        showDialog<void>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: const Text('Waiting for tutor'),
+                                            content: const Text("Your booking is pending. Waiting for the tutor's response."),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('OK')),
+                                            ],
+                                          ),
+                                        );
+                                        return;
+                                      }
+
+                                      // If rejected, show tutor name and tutor_reason
+                                      if (status == 'rejected' || status == 'declined') {
+                                        String tutorName = raw['tutor_name']?.toString() ?? raw['tutor_full_name']?.toString() ?? '';
+                                        final tutorReason = raw['tutor_reason']?.toString() ?? raw['reason']?.toString() ?? 'No reason provided.';
+                                        // If tutorName missing, try to fetch tutor profile by tutor_id
+                                        if (tutorName.isEmpty) {
+                                          try {
+                                            final tid = raw['tutor_id'] ?? raw['tutor'] ?? raw['tutor_user_id'];
+                                            if (tid != null) {
+                                              final env = dotenv.env['API_BASE_URL'];
+                                              final base = env != null && env.isNotEmpty ? env : 'http://10.0.2.2:3000';
+                                              final resp = await http.get(Uri.parse('$base/api/users/$tid'));
+                                              if (resp.statusCode == 200) {
+                                                final dec = jsonDecode(resp.body);
+                                                Map<String, dynamic>? um;
+                                                if (dec is Map && dec.containsKey('user')) um = Map<String, dynamic>.from(dec['user']);
+                                                else if (dec is Map && dec.containsKey('data')) um = Map<String, dynamic>.from(dec['data']);
+                                                else if (dec is Map) um = Map<String, dynamic>.from(dec);
+                                                if (um != null) tutorName = (um['full_name'] ?? um['name'] ?? um['username'] ?? '').toString();
+                                              }
+                                            }
+                                          } catch (_) {}
+                                        }
+
+                                        showDialog<void>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: Text('Booking Rejected by ${tutorName.isNotEmpty ? tutorName : 'the tutor'}'),
+                                            content: Text(tutorReason),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('OK')),
+                                            ],
+                                          ),
+                                        );
+                                        return;
+                                      }
+
+                                      // Otherwise (accepted/other) continue to WaitingScreen
                                       // Navigate to WaitingScreen with filtered students
                                       Navigator.push(
                                         context,
@@ -790,33 +865,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     child: Card(
                                       color: Colors.white,
                                       margin: const EdgeInsets.only(top: 8.0),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(12.0),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
+                                      child: Stack(
+                                        alignment: Alignment.topCenter,
+                                        children: [
+                                          Positioned(
+                                            top: 8,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: _statusColor(raw),
+                                                borderRadius: BorderRadius.circular(12),
+                                                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0,2))],
+                                              ),
+                                              child: Text(
+                                                _statusLabel(raw),
+                                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                              ),
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.all(12.0),
+                                            child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
-                                                Expanded(
-                                                  child: Text(topicTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                ConstrainedBox(
-                                                  constraints: const BoxConstraints(maxWidth: 120),
-                                                  child: Text(
-                                                    '₱${b['session_price'] ?? ''}',
-                                                    style: const TextStyle(
-                                                      color: Colors.black87,
-                                                      fontWeight: FontWeight.bold,
+                                                Row(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(topicTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
                                                     ),
-                                                    textAlign: TextAlign.right,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    maxLines: 1,
-                                                  ),
+                                                    const SizedBox(width: 8),
+                                                    ConstrainedBox(
+                                                      constraints: const BoxConstraints(maxWidth: 120),
+                                                      child: Text(
+                                                        '₱${b['session_price'] ?? ''}',
+                                                        style: const TextStyle(
+                                                          color: Colors.black87,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                        textAlign: TextAlign.right,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        maxLines: 1,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
                                             if (topicDesc.toString().isNotEmpty)
                                               Padding(
                                                 padding: const EdgeInsets.only(top: 6.0),
@@ -852,8 +945,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           ],
                                         ),
                                       ),
-                                    ),
-                                  );
+                                        ],
+                                  )));
                                 }).toList(),
                               );
                             },

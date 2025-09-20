@@ -393,6 +393,27 @@ class _BookSessionSheetContentState extends State<_BookSessionSheetContent> {
                                             : null,
                                   );
                               debugPrint('BOOKING: server response=$resp');
+
+                              // If the booking endpoint returned a booking id, try to set its status to 'pending'
+                              try {
+                                int? bookingId;
+                                try {
+                                  final idVal = (resp['id'] ?? resp['booking_id'] ?? resp['bookingId']);
+                                  if (idVal is int) bookingId = idVal;
+                                  else bookingId = int.tryParse(idVal?.toString() ?? '');
+                                } catch (_) {
+                                  bookingId = null;
+                                }
+                                if (bookingId != null && bookingId > 0) {
+                                  final updated = await BookingService.updateBookingStatus(bookingId, 'pending');
+                                  if (!updated) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Booking created but failed to set pending status')),
+                                    );
+                                  }
+                                }
+                              } catch (_) {}
+
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text('Booking successful'),

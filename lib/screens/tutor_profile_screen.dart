@@ -504,10 +504,7 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                                           item['booked']?.toString() ?? '';
                                       final cap =
                                           item['capacity']?.toString() ?? '';
-                                      final availId =
-                                          item['id'] ??
-                                          item['available_time_id'] ??
-                                          item['ID'];
+                    // available id is read when user picks the item later
                                       return ListTile(
                                         title: Text(
                                           label.trim().isEmpty
@@ -531,49 +528,386 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
                             item['id'] ??
                             item['available_time_id'] ??
                             item['ID'];
-                        final slotLabel =
-                            ((item['day'] ?? item['Day'] ?? '')?.toString() ??
-                                '') +
-                            ' ' +
-                            ((item['time'] ?? item['time_range'] ?? '')
-                                    ?.toString() ??
-                                '');
-                        // Confirm booking with a 'Catch' button; only book when user confirms
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder:
-                              (ctx2) => AlertDialog(
-                                title: Text('Book $slotLabel'),
+                        
+                        // If the current logged-in user is the tutor (session owner),
+                        // do not create a booking record for this tutor.
+                        final prefs = await SharedPreferences.getInstance();
+                        final currentUserId = (prefs.getString('user_id') ?? prefs.getString('userId') ?? prefs.getString('student_id_no') ?? prefs.getString('student_id') ?? '').toString();
+                        final ownerId = widget.tutor.id.toString();
+                        final isOwner = currentUserId.isNotEmpty && ownerId.isNotEmpty && currentUserId.trim() == ownerId.trim();
+                        Map<String, dynamic>? result;
+                        if (!isOwner) {
+                          try {
+                            result = await BookingService.bookAvailableTime(int.parse(availId.toString()));
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
                                 content: Text(
-                                  'Do you want to catch this session at $slotLabel?',
+                                  'Booked: ${result['booking_id'] ?? 'ok'}',
                                 ),
-                                actions: [
-                                  TextButton(
-                                    onPressed:
-                                        () => Navigator.of(ctx2).pop(false),
-                                    child: const Text('Cancel'),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed:
-                                        () => Navigator.of(ctx2).pop(true),
-                                    child: const Text('Catch'),
-                                  ),
-                                ],
                               ),
-                        );
-                        if (confirm != true) return;
-                        // call booking service after confirmation
-                        final result = await BookingService.bookAvailableTime(
-                          int.parse(availId.toString()),
-                        );
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Booked: ${result['booking_id'] ?? 'ok'}',
-                            ),
-                          ),
-                        );
+                            );
+                          } catch (e) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Booking failed: $e')),
+                            );
+                          }
+                        } else {
+                          // Owner view: do not register booking; proceed to show students dialog
+                        }
+
+                        // After booking (or regardless), fetch bookings for this available_time
+                        try {
+                          final api = dotenv.env['API_BASE_URL'] ?? '';
+                          final url = Uri.parse('$api/api/bookings/debug/available/$availId');
+                          final prefs = await SharedPreferences.getInstance();
+                          final token = prefs.getString('jwt_token') ?? '';
+                          final resp2 = await http.get(url, headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'});
+                          if (resp2.statusCode == 200) {
+                            final dec = jsonDecode(resp2.body);
+                            final rows = (dec is Map && dec['bookings'] is List) ? dec['bookings'] as List : (dec is List ? dec : <dynamic>[]);
+                            if (!mounted) return;
+                            // Enrich rows: if booking row lacks a nested student map but has user_id, fetch user profile
+                            final enriched = <Map<String, dynamic>>[];
+                            for (final rawRow in rows) {
+                              final r = (rawRow is Map) ? Map<String, dynamic>.from(rawRow) : <String, dynamic>{};
+                              if (r['student'] is Map) {
+                                enriched.add(r);
+                                continue;
+                              }
+                              final uid = r['user_id'] ?? r['user'] ?? r['student_id'];
+                              if (uid != null) {
+                                try {
+                                  final userCandidates = [
+                                    // Prefer the dedicated resolver endpoint on the backend
+                                    '$api/api/user/by-student/$uid',
+                                    '$api/api/users/$uid',
+                                    '$api/api/user/$uid',
+                                    '$api/api/users?id=$uid',
+                                    '$api/api/users?user_id=$uid',
+                                    // try searching by student_id_no (bookings.user_id often stores student_id_no)
+                                    '$api/api/users?student_id_no=$uid',
+                                    '$api/api/users?student_id=$uid',
+                                    // alternative endpoints some backends expose
+                                    '$api/api/users/by-student/$uid',
+                                  ];
+                                  Map<String, dynamic>? userMap;
+                                  for (final uurl in userCandidates) {
+                                    try {
+                                      final uresp = await http.get(Uri.parse(uurl), headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'});
+                                      if (uresp.statusCode != 200) continue;
+                                      final udec = jsonDecode(uresp.body);
+                                      if (udec is Map) {
+                                        if (udec.containsKey('user') && udec['user'] is Map) userMap = Map<String, dynamic>.from(udec['user']);
+                                        else if (udec.containsKey('data') && udec['data'] is Map) userMap = Map<String, dynamic>.from(udec['data']);
+                                        else if (udec.containsKey('users') && udec['users'] is List && udec['users'].isNotEmpty) userMap = Map<String, dynamic>.from(udec['users'][0]);
+                                        else userMap = Map<String, dynamic>.from(udec);
+                                      } else if (udec is List && udec.isNotEmpty && udec[0] is Map) {
+                                        userMap = Map<String, dynamic>.from(udec[0]);
+                                      }
+                                      if (userMap != null) break;
+                                    } catch (_) {}
+                                  }
+                                  if (userMap != null) {
+                                    final fn = (userMap['full_name'] ?? userMap['fullname'] ?? userMap['fullName'] ?? userMap['name'] ?? userMap['username'] ?? '').toString();
+                                    final pic = (userMap['profile_pic_url'] ?? userMap['profile_pic'] ?? userMap['profile'] ?? userMap['avatar'] ?? '').toString();
+                                    r['student'] = {
+                                      'full_name': fn,
+                                      'profile_pic_url': pic,
+                                    };
+                                  }
+                                } catch (_) {}
+                              }
+                              enriched.add(r);
+                            }
+
+                            // Show dialog with per-row loading indicators and retry actions
+                            await showDialog(
+                              context: context,
+                              builder: (ctx) => StatefulBuilder(
+                                builder: (ctx2, setState) {
+                                  // add a lightweight lookup-state marker to each enriched row if missing
+                                  for (var r in enriched) {
+                                    // Try to detect already-embedded user/student objects under various keys
+                                    if (r['student'] is! Map) {
+                                      if (r['user'] is Map) r['student'] = r['user'];
+                                      else if (r['student_user'] is Map) r['student'] = r['student_user'];
+                                      else if (r['participant'] is Map) r['student'] = r['participant'];
+                                      else if (r['student_profile'] is Map) r['student'] = r['student_profile'];
+                                      else if (r['students'] is List && r['students'].isNotEmpty && r['students'][0] is Map) r['student'] = r['students'][0];
+                                      else if (r['users'] is List && r['users'].isNotEmpty && r['users'][0] is Map) r['student'] = r['users'][0];
+                                    }
+                                    if (r['_lookupState'] == null) r['_lookupState'] = (r['student'] is Map) ? 'ok' : 'idle';
+                                  }
+
+                                  // start background enrichment once (guarded)
+                                  if (enriched.isNotEmpty && enriched[0]['_enrichmentStarted'] != true) {
+                                    enriched[0]['_enrichmentStarted'] = true;
+                                    Future.microtask(() async {
+                                      for (int i = 0; i < enriched.length; i++) {
+                                      final row = enriched[i];
+                                      if (row['_lookupState'] == 'ok') continue;
+                                      // set to loading
+                                      row['_lookupState'] = 'loading';
+                                      try {
+                                        setState(() {});
+                                        final uid = row['user_id'] ?? row['user'] ?? row['student_id'];
+                                        if (uid == null) {
+                                          row['_lookupState'] = 'failed';
+                                          setState(() {});
+                                          continue;
+                                        }
+                                        Map<String, dynamic>? userMap;
+                                        // Prioritize student_id_no lookups and add common search variants
+                                        final userCandidates = [
+                                          // Prefer the dedicated resolver endpoint we added on the backend
+                                          '$api/api/user/by-student/$uid',
+                                          // Fall back to other common shapes
+                                          '$api/api/users?student_id_no=$uid',
+                                          '$api/api/users?student_id=$uid',
+                                          '$api/api/users/by-student/$uid',
+                                          '$api/api/users/$uid',
+                                          '$api/api/user/$uid',
+                                          '$api/api/users?id=$uid',
+                                          '$api/api/users?user_id=$uid',
+                                          '$api/api/users?search=$uid',
+                                          '$api/api/users?query=$uid',
+                                          '$api/api/users?student_id_no_like=$uid',
+                                        ];
+                                        int attempts = 0;
+                                        const maxAttempts = 3;
+                                        while (attempts < maxAttempts && userMap == null) {
+                                          attempts += 1;
+                                          for (final uurl in userCandidates) {
+                                            try {
+                                              final uresp = await http.get(Uri.parse(uurl), headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'});
+                                              if (uresp.statusCode != 200) continue;
+                                              final udec = jsonDecode(uresp.body);
+                                              if (udec is Map) {
+                                                if (udec.containsKey('user') && udec['user'] is Map) userMap = Map<String, dynamic>.from(udec['user']);
+                                                else if (udec.containsKey('data') && udec['data'] is Map) userMap = Map<String, dynamic>.from(udec['data']);
+                                                else if (udec.containsKey('users') && udec['users'] is List && udec['users'].isNotEmpty) userMap = Map<String, dynamic>.from(udec['users'][0]);
+                                                else userMap = Map<String, dynamic>.from(udec);
+                                              } else if (udec is List && udec.isNotEmpty && udec[0] is Map) {
+                                                userMap = Map<String, dynamic>.from(udec[0]);
+                                              }
+                                              if (userMap != null) {
+                                                debugPrint('USER LOOKUP: found user for uid=$uid via $uurl');
+                                                break;
+                                              }
+                                            } catch (_) {
+                                              // ignore individual attempt failure
+                                            }
+                                          }
+                                          if (userMap == null && attempts < maxAttempts) {
+                                            // small backoff
+                                            await Future.delayed(Duration(milliseconds: 200 * attempts));
+                                          }
+                                        }
+
+                                        // If still not found, attempt a bulk users fetch and search for student_id_no/user_id match
+                                        if (userMap == null) {
+                                          try {
+                                            final listUrl = Uri.parse('$api/api/users');
+                                            final lresp = await http.get(listUrl, headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'});
+                                            if (lresp.statusCode == 200) {
+                                              final ldec = jsonDecode(lresp.body);
+                                              List<dynamic> candidates = [];
+                                              if (ldec is List) candidates = ldec;
+                                              else if (ldec is Map) {
+                                                if (ldec['users'] is List) candidates = ldec['users'];
+                                                else if (ldec['data'] is List) candidates = ldec['data'];
+                                              }
+                                              for (final c in candidates) {
+                                                if (c is Map) {
+                                                  final sid = (c['student_id_no'] ?? c['user_id'] ?? c['student_id'] ?? c['id'])?.toString() ?? '';
+                                                  if (sid == uid.toString()) {
+                                                    userMap = Map<String, dynamic>.from(c);
+                                                    debugPrint('USER LOOKUP: found user in bulk list for uid=$uid');
+                                                    break;
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          } catch (_) {}
+                                        }
+
+                                        if (userMap != null) {
+                                          final fn = (userMap['full_name'] ?? userMap['fullname'] ?? userMap['fullName'] ?? userMap['name'] ?? userMap['username'] ?? '').toString();
+                                          final pic = (userMap['profile_pic_url'] ?? userMap['profile_pic'] ?? userMap['profile'] ?? userMap['avatar'] ?? '').toString();
+                                          row['student'] = {'full_name': fn, 'profile_pic_url': pic};
+                                          row['_lookupState'] = 'ok';
+                                        } else {
+                                          row['_lookupState'] = 'failed';
+                                        }
+                                      } catch (_) {
+                                        row['_lookupState'] = 'failed';
+                                      }
+                                      if (mounted) setState(() {});
+                                    }
+                                  });
+                                  }
+
+                                  return AlertDialog(
+                                    title: Text('Students for ${s.title}'),
+                                    content: SizedBox(
+                                      width: double.maxFinite,
+                                      child: enriched.isEmpty
+                                          ? const Text('No students booked for this slot.')
+                                          : ListView.builder(
+                                              shrinkWrap: true,
+                                              itemCount: enriched.length,
+                                              itemBuilder: (c, i) {
+                                                final r = Map<String, dynamic>.from(enriched[i]);
+                                                final lookup = r['_lookupState']?.toString() ?? 'idle';
+                                                final studentMap = r['student'] is Map ? Map<String, dynamic>.from(r['student']) : null;
+                        final displayName = (studentMap != null && (studentMap['full_name'] ?? studentMap['fullname'] ?? studentMap['name'] ?? '').toString().isNotEmpty)
+                          ? (studentMap['full_name'] ?? studentMap['fullname'] ?? studentMap['name'])
+                          : (r['student_name'] ?? r['student_full_name'] ?? r['student_fullname'] ?? r['fullname'] ?? r['name'] ?? r['user_fullname'] ?? r['user_name'] ?? r['user_id']?.toString() ?? 'Student');
+                                                final profile = studentMap != null ? (studentMap['profile_pic_url'] ?? studentMap['profile'] ?? '') : '';
+                                                return Card(
+                                                  child: Column(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      ListTile(
+                                                        leading: lookup == 'loading'
+                                                            ? const SizedBox(width: 40, height: 40, child: Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))))
+                                                            : (profile.toString().isNotEmpty ? RemoteAsset(profile.toString(), width: 40, height: 40, backendBase: dotenv.env['API_BASE_URL'] ?? '') : const CircleAvatar(child: Icon(Icons.person))),
+                                                        title: Text(displayName.toString()),
+                                                        subtitle: lookup == 'failed'
+                                                          ? Text('Status: ${r['status'] ?? r['booking_status'] ?? r['state'] ?? r['booking_state'] ?? ((r['accepted'] == true) ? 'accepted' : (r['rejected'] == true ? 'rejected' : 'lookup failed'))} · id: ${r['user_id'] ?? ''}')
+                                                          : Text('Status: ${r['status'] ?? r['booking_status'] ?? r['state'] ?? r['booking_state'] ?? ((r['accepted'] == true) ? 'accepted' : (r['rejected'] == true ? 'rejected' : 'unknown'))}'),
+                                                        trailing: Row(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            if (lookup == 'failed')
+                                                              IconButton(
+                                                                icon: const Icon(Icons.refresh),
+                                                                tooltip: 'Retry lookup',
+                                                                onPressed: () async {
+                                                                  // retry this specific row
+                                                                  enriched[i]['_lookupState'] = 'loading';
+                                                                  if (mounted) setState(() {});
+                                                                  // reuse logic: attempt to fetch once
+                                                                  final uid = enriched[i]['user_id'] ?? enriched[i]['user'] ?? enriched[i]['student_id'];
+                                                                  Map<String, dynamic>? userMap;
+                                                                  if (uid != null) {
+                                                                    final userCandidates = [
+                                                                        '$api/api/user/by-student/$uid',
+                                                                        '$api/api/users?student_id_no=$uid',
+                                                                        '$api/api/users?student_id=$uid',
+                                                                        '$api/api/users/by-student/$uid',
+                                                                        '$api/api/users/$uid',
+                                                                        '$api/api/user/$uid',
+                                                                        '$api/api/users?id=$uid',
+                                                                        '$api/api/users?user_id=$uid',
+                                                                        '$api/api/users?search=$uid',
+                                                                        '$api/api/users?query=$uid',
+                                                                      ];
+                                                                    for (final uurl in userCandidates) {
+                                                                      try {
+                                                                        final uresp = await http.get(Uri.parse(uurl), headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'});
+                                                                        if (uresp.statusCode != 200) continue;
+                                                                        final udec = jsonDecode(uresp.body);
+                                                                        if (udec is Map) {
+                                                                          if (udec.containsKey('user') && udec['user'] is Map) userMap = Map<String, dynamic>.from(udec['user']);
+                                                                          else if (udec.containsKey('data') && udec['data'] is Map) userMap = Map<String, dynamic>.from(udec['data']);
+                                                                          else if (udec.containsKey('users') && udec['users'] is List && udec['users'].isNotEmpty) userMap = Map<String, dynamic>.from(udec['users'][0]);
+                                                                          else if (udec.containsKey('data') && udec['data'] is List && udec['data'].isNotEmpty && udec['data'][0] is Map) userMap = Map<String, dynamic>.from(udec['data'][0]);
+                                                                          else userMap = Map<String, dynamic>.from(udec);
+                                                                        } else if (udec is List && udec.isNotEmpty && udec[0] is Map) {
+                                                                          userMap = Map<String, dynamic>.from(udec[0]);
+                                                                        }
+                                                                      } catch (_) {}
+                                                                      if (userMap != null) break;
+                                                                    }
+                                                                  }
+                                                                  if (userMap != null) {
+                                                                    final fn = (userMap['full_name'] ?? userMap['fullname'] ?? userMap['fullName'] ?? userMap['name'] ?? userMap['username'] ?? '').toString();
+                                                                    final pic = (userMap['profile_pic_url'] ?? userMap['profile_pic'] ?? userMap['profile'] ?? userMap['avatar'] ?? '').toString();
+                                                                    enriched[i]['student'] = {'full_name': fn, 'profile_pic_url': pic};
+                                                                    enriched[i]['_lookupState'] = 'ok';
+                                                                  } else {
+                                                                    enriched[i]['_lookupState'] = 'failed';
+                                                                  }
+                                                                  if (mounted) setState(() {});
+                                                                },
+                                                              ),
+                                                            IconButton(
+                                                              icon: const Icon(Icons.code),
+                                                              tooltip: 'Show raw JSON',
+                                                              onPressed: () async {
+                                                                final pretty = const JsonEncoder.withIndent('  ').convert(enriched[i]);
+                                                                await showDialog<void>(context: context, builder: (dctx) => AlertDialog(
+                                                                  title: const Text('Raw booking JSON'),
+                                                                  content: SingleChildScrollView(child: SelectableText(pretty)),
+                                                                  actions: [TextButton(onPressed: () => Navigator.of(dctx).pop(), child: const Text('Close'))],
+                                                                ));
+                                                              },
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      // Bottom button bar with Accept / Reject
+                                                      ButtonBar(
+                                                        alignment: MainAxisAlignment.end,
+                                                        children: [
+                                                          TextButton(
+                                                            onPressed: () async {
+                                                              final res = await BookingService.respondToBooking((r['id'] ?? r['booking_id']) is int ? (r['id'] ?? r['booking_id']) : int.parse((r['id'] ?? r['booking_id']).toString()), true);
+                                                              if (!mounted) return;
+                                                              Navigator.of(ctx2).pop();
+                                                              final ok = res['ok'] == true;
+                                                              final status = res['status'] ?? 0;
+                                                              final body = res['body'] ?? '';
+                                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Accepted' : 'Failed to accept: HTTP $status — $body')));
+                                                            },
+                                                            child: const Text('Accept'),
+                                                          ),
+                                                          TextButton(
+                                                            onPressed: () async {
+                                                              final reason = await showDialog<String?>(
+                                                                context: context,
+                                                                builder: (rctx) {
+                                                                  final controller = TextEditingController();
+                                                                  return AlertDialog(
+                                                                    title: const Text('Reject booking'),
+                                                                    content: TextField(controller: controller, decoration: const InputDecoration(labelText: 'Reason (optional)')),
+                                                                    actions: [
+                                                                      TextButton(onPressed: () => Navigator.of(rctx).pop(null), child: const Text('Cancel')),
+                                                                      TextButton(onPressed: () => Navigator.of(rctx).pop(controller.text.trim().isNotEmpty ? controller.text.trim() : 'Tutor not available'), child: const Text('Reject')),
+                                                                    ],
+                                                                  );
+                                                                }
+                                                              );
+                                                              final res = await BookingService.respondToBooking((r['id'] ?? r['booking_id']) is int ? (r['id'] ?? r['booking_id']) : int.parse((r['id'] ?? r['booking_id']).toString()), false, tutorReason: reason);
+                                                              if (!mounted) return;
+                                                              Navigator.of(ctx2).pop();
+                                                              final ok = res['ok'] == true;
+                                                              final status = res['status'] ?? 0;
+                                                              final body = res['body'] ?? '';
+                                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Rejected' : 'Failed to reject: HTTP $status — $body')));
+                                                            },
+                                                            child: const Text('Reject', style: TextStyle(color: Colors.red)),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                    ),
+                                    actions: [TextButton(onPressed: () => Navigator.of(ctx2).pop(), child: const Text('Close'))],
+                                  );
+                                },
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          // ignore
+                        }
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -671,39 +1005,7 @@ class _TutorProfileScreenState extends State<TutorProfileScreen> {
     );
   }
 
-  Widget _buildBottomActions(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      color: Colors.white,
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.chat),
-              label: const Text('Chat'),
-              onPressed: () {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('Open chat')));
-              },
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.playlist_add_check),
-              label: const Text('Request Session'),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Request session')),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  
 
   @override
   Widget build(BuildContext context) {
