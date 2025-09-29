@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:skillhive/utils/profile_notifier.dart';
+import 'package:flutter/foundation.dart';
 
 Future<void> _requestPermissions() async {
   await Permission.camera.request();
@@ -19,6 +20,9 @@ class TutorVideoCallScreen extends StatefulWidget {
   final String? tutorProfileUrl;
   final String? currentUserName;
   final List<Map<String, dynamic>> participants;
+  final bool
+  requestModerator; // when true, attempt to obtain a moderator token from backend
+  final String? tutorId;
 
   const TutorVideoCallScreen({
     Key? key,
@@ -28,6 +32,8 @@ class TutorVideoCallScreen extends StatefulWidget {
     this.tutorProfileUrl,
     this.currentUserName,
     this.participants = const [],
+    this.requestModerator = false,
+    this.tutorId,
   }) : super(key: key);
 
   @override
@@ -167,7 +173,65 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
     }
   }
 
-  void _joinMeeting() {
+  /// Try to request a moderator JWT/token from the backend for the given room.
+  /// The backend should validate the caller and issue a Jitsi JWT that sets the
+  /// user's moderator role. This function is permissive and returns null on any
+  /// failure so the meeting still starts without moderator privileges.
+  Future<String?> _fetchModeratorToken(String room) async {
+    try {
+      final apiBase = dotenv.env['API_BASE_URL'] ?? 'http://10.0.2.2:3000';
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('jwt_token') ?? '';
+
+      // Build candidate URLs. Prefer the tutor-specific endpoint when tutorId is available.
+      final candidates = <String>[];
+      final tutorId = widget.tutorId?.toString().trim() ?? '';
+      if (tutorId.isNotEmpty) {
+        candidates.add(
+          '$apiBase/api/jitsi/moderator-token?room=${Uri.encodeComponent(room)}&tutor_id=${Uri.encodeComponent(tutorId)}',
+        );
+      }
+      candidates.add(
+        '$apiBase/api/jitsi/moderator-token?room=${Uri.encodeComponent(room)}',
+      );
+      candidates.add(
+        '$apiBase/api/jitsi/token?room=${Uri.encodeComponent(room)}&role=moderator',
+      );
+
+      for (final url in candidates) {
+        try {
+          if (kDebugMode) print('Trying moderator token URL: $url');
+          final resp = await http.get(
+            Uri.parse(url),
+            headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'},
+          );
+          if (kDebugMode) print('Moderator token URL -> ${resp.statusCode}');
+          if (resp.statusCode != 200) continue;
+          final dec = jsonDecode(resp.body);
+          if (dec is Map) {
+            final t =
+                (dec['token'] ??
+                        dec['jwt'] ??
+                        dec['access'] ??
+                        dec['tokenValue'])
+                    ?.toString();
+            if (t != null && t.isNotEmpty) return t;
+          } else if (dec is String && dec.isNotEmpty) {
+            return dec;
+          }
+        } catch (e) {
+          if (kDebugMode)
+            print('Failed to fetch moderator token from $url: $e');
+          // try next candidate
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) print('fetchModeratorToken error: $e');
+    }
+    return null;
+  }
+
+  void _joinMeeting() async {
     // Derive a room name from session title or id to allow per-session rooms.
     final raw =
         (widget.sessionTitle != null && widget.sessionTitle!.isNotEmpty)
@@ -181,13 +245,53 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
         (currentUserName.isNotEmpty)
             ? currentUserName
             : (tutor['name'] ?? 'You');
+    String? moderatorToken;
+    if (widget.requestModerator == true) {
+      try {
+        moderatorToken = await _fetchModeratorToken(room);
+      } catch (_) {
+        moderatorToken = null;
+      }
+    }
+
+    // DEBUG: log and surface whether we received a moderator token.
+    if (kDebugMode)
+      print(
+        'Joining room="$room" as "$displayName" moderatorToken=${moderatorToken ?? '<none>'}',
+      );
+    // Show brief debug SnackBar in debug mode so you can see token status on device/emulator
+    if (kDebugMode && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            moderatorToken != null
+                ? 'Moderator token obtained — joining as moderator'
+                : 'No moderator token — joining as regular participant',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+
+    // Build meeting options, include token if available so the server can mark
+    // this user as moderator for the room.
+    final jitsiServer = dotenv.env['JITSI_SERVER_URL'] ?? 'https://localhost:9443';
+    final fullRoomUrl = '$jitsiServer/$room';
+
     final options = JitsiMeetingOptions(
-      roomNameOrUrl: room,
+      roomNameOrUrl: fullRoomUrl,
       userDisplayName: displayName,
       isAudioMuted: !micOn,
       isVideoMuted: !camOn,
+      // pass token/jwt if fetched; JitsiMeetWrapper will forward to Jitsi
+      // (backend must issue a proper JWT that grants moderator role).
+      token: moderatorToken,
     );
-    JitsiMeetWrapper.joinMeeting(options: options);
+    try {
+      JitsiMeetWrapper.joinMeeting(options: options);
+    } catch (e) {
+      print('Failed to join Jitsi meeting: $e');
+    }
   }
 
   void _toggleMic() {
@@ -203,8 +307,6 @@ class _TutorVideoCallScreenState extends State<TutorVideoCallScreen> {
     });
     // JitsiMeetWrapper.setVideoMuted(!camOn); // Method does not exist in the plugin
   }
-
-  // ...existing code...
 
   @override
   Widget build(BuildContext context) {

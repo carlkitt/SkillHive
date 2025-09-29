@@ -11,6 +11,7 @@ class WaitingScreen extends StatefulWidget {
   final String sessionTitle;
   final String tutorName;
   final String tutorProfileUrl;
+  final String? tutorId; // optional tutor id of the session owner
   final String tutorBadge;
   final List<Map<String, String>> students;
   final String topicTitle;
@@ -23,6 +24,7 @@ class WaitingScreen extends StatefulWidget {
     required this.sessionTitle,
     required this.tutorName,
     required this.tutorProfileUrl,
+    this.tutorId,
     this.tutorBadge = '',
     this.students = const [],
     this.topicTitle = '',
@@ -43,11 +45,22 @@ class WaitingScreen extends StatefulWidget {
       }
     }
 
+    // Try extract tutor id from common fields
+    String? tutorId;
+    try {
+      tutorId =
+          (tutor['id'] ?? tutor['user_id'] ?? tutor['userId'] ?? tutor['uid'])
+              ?.toString();
+    } catch (_) {
+      tutorId = null;
+    }
+
     return WaitingScreen(
       sessionId: data['sessionId'].toString(),
       sessionTitle: data['sessionTitle'] ?? '',
       tutorName: tutor['full_name'] ?? '',
       tutorProfileUrl: tutor['profile_pic_url'] ?? '',
+      tutorId: tutorId,
       students: students,
       topicTitle: data['topic'] != null ? (data['topic']['title'] ?? '') : '',
       topicDescription:
@@ -125,12 +138,17 @@ class _WaitingScreenState extends State<WaitingScreen> {
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body);
         if (decoded is Map) {
-          final tutorName = decoded['tutor_full_name'] ?? decoded['tutor_name'] ?? '';
-          final tutorProfile = decoded['tutor_profile_url'] ?? decoded['tutor_profile'] ?? '';
-          if (mounted) setState(() {
-            if (tutorName is String && tutorName.isNotEmpty) _tutorNameState = tutorName;
-            if (tutorProfile is String && tutorProfile.isNotEmpty) _tutorProfileUrlState = tutorProfile;
-          });
+          final tutorName =
+              decoded['tutor_full_name'] ?? decoded['tutor_name'] ?? '';
+          final tutorProfile =
+              decoded['tutor_profile_url'] ?? decoded['tutor_profile'] ?? '';
+          if (mounted)
+            setState(() {
+              if (tutorName is String && tutorName.isNotEmpty)
+                _tutorNameState = tutorName;
+              if (tutorProfile is String && tutorProfile.isNotEmpty)
+                _tutorProfileUrlState = tutorProfile;
+            });
         }
       }
     } catch (_) {
@@ -206,9 +224,15 @@ class _WaitingScreenState extends State<WaitingScreen> {
         // capture available_time id for potential bookings lookup
         int? atId;
         try {
-          final rawId = row['id'] ?? row['available_time_id'] ?? row['available_time'] ?? row['available_time_id'];
-          if (rawId is int) atId = rawId;
-          else if (rawId is String) atId = int.tryParse(rawId);
+          final rawId =
+              row['id'] ??
+              row['available_time_id'] ??
+              row['available_time'] ??
+              row['available_time_id'];
+          if (rawId is int)
+            atId = rawId;
+          else if (rawId is String)
+            atId = int.tryParse(rawId);
         } catch (_) {
           atId = null;
         }
@@ -253,7 +277,14 @@ class _WaitingScreenState extends State<WaitingScreen> {
           if (v is Map) {
             // If this map looks like a participant
             final keys = v.keys.map((k) => k.toString().toLowerCase()).toList();
-            if (keys.any((k) => k.contains('full_name') || k.contains('student_name') || k.contains('profile_pic') || k.contains('avatar') || k.contains('name'))) {
+            if (keys.any(
+              (k) =>
+                  k.contains('full_name') ||
+                  k.contains('student_name') ||
+                  k.contains('profile_pic') ||
+                  k.contains('avatar') ||
+                  k.contains('name'),
+            )) {
               out.add(Map<String, dynamic>.from(v));
               return out;
             }
@@ -271,6 +302,7 @@ class _WaitingScreenState extends State<WaitingScreen> {
         } catch (_) {}
         return out;
       }
+
       for (final url in candidates) {
         try {
           tried.add(url);
@@ -278,10 +310,16 @@ class _WaitingScreenState extends State<WaitingScreen> {
             Uri.parse(url),
             headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'},
           );
-          if (kDebugMode) print('WaitingScreen: trying participants url $url -> ${resp.statusCode}');
+          if (kDebugMode)
+            print(
+              'WaitingScreen: trying participants url $url -> ${resp.statusCode}',
+            );
           if (resp.statusCode != 200) continue;
           final decoded = jsonDecode(resp.body);
-          if (kDebugMode) print('WaitingScreen: decoded participants for $url -> ${decoded.runtimeType}');
+          if (kDebugMode)
+            print(
+              'WaitingScreen: decoded participants for $url -> ${decoded.runtimeType}',
+            );
 
           // Try a recursive extractor first (handles nested maps/lists)
           final extracted = _extractParticipantsFrom(decoded);
@@ -292,7 +330,8 @@ class _WaitingScreenState extends State<WaitingScreen> {
             for (final it in decoded) {
               if (it is Map) {
                 if (it.containsKey('students') && it['students'] is List) {
-                  for (final s in it['students']) if (s is Map) found.add(Map<String, dynamic>.from(s));
+                  for (final s in it['students'])
+                    if (s is Map) found.add(Map<String, dynamic>.from(s));
                 } else if (it.containsKey('student') && it['student'] is Map) {
                   found.add(Map<String, dynamic>.from(it['student']));
                 } else {
@@ -303,7 +342,10 @@ class _WaitingScreenState extends State<WaitingScreen> {
           }
 
           if (found.isNotEmpty) {
-            if (kDebugMode) print('WaitingScreen: found ${found.length} participants from $url');
+            if (kDebugMode)
+              print(
+                'WaitingScreen: found ${found.length} participants from $url',
+              );
             break;
           }
         } catch (_) {
@@ -311,15 +353,32 @@ class _WaitingScreenState extends State<WaitingScreen> {
         }
       }
 
-      if (kDebugMode) print('WaitingScreen: tried participant endpoints: $tried, found ${found.length} total');
+      if (kDebugMode)
+        print(
+          'WaitingScreen: tried participant endpoints: $tried, found ${found.length} total',
+        );
 
       if (found.isNotEmpty) {
         // Normalize common profile fields to the keys used by WaitingScreen
-        final normalized = found.map<Map<String, dynamic>>((p) {
-          final name = (p['full_name'] ?? p['student_name'] ?? p['name'] ?? p['user_name'] ?? '').toString();
-          final profile = (p['profile_pic_url'] ?? p['profile'] ?? p['avatar'] ?? p['profile_pic'] ?? p['image'] ?? '').toString();
-          return {'full_name': name, 'profile_pic_url': profile};
-        }).toList();
+        final normalized =
+            found.map<Map<String, dynamic>>((p) {
+              final name =
+                  (p['full_name'] ??
+                          p['student_name'] ??
+                          p['name'] ??
+                          p['user_name'] ??
+                          '')
+                      .toString();
+              final profile =
+                  (p['profile_pic_url'] ??
+                          p['profile'] ??
+                          p['avatar'] ??
+                          p['profile_pic'] ??
+                          p['image'] ??
+                          '')
+                      .toString();
+              return {'full_name': name, 'profile_pic_url': profile};
+            }).toList();
         if (mounted) setState(() => participants = normalized);
       }
 
@@ -340,25 +399,39 @@ class _WaitingScreenState extends State<WaitingScreen> {
               Uri.parse(url),
               headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'},
             );
-            if (kDebugMode) print('WaitingScreen: booking url $url -> ${resp.statusCode}');
+            if (kDebugMode)
+              print('WaitingScreen: booking url $url -> ${resp.statusCode}');
             if (resp.statusCode != 200) continue;
             final decoded = jsonDecode(resp.body);
-            if (kDebugMode) print('WaitingScreen: decoded booking for $url -> ${decoded.runtimeType}');
+            if (kDebugMode)
+              print(
+                'WaitingScreen: decoded booking for $url -> ${decoded.runtimeType}',
+              );
 
             // Use recursive extractor to find student/participant maps anywhere in the decoded payload
             final extracted = _extractParticipantsFrom(decoded);
             if (extracted.isNotEmpty) {
               bookingFound.addAll(extracted);
-              if (kDebugMode) print('WaitingScreen: extractor found ${extracted.length} entries in booking payload');
+              if (kDebugMode)
+                print(
+                  'WaitingScreen: extractor found ${extracted.length} entries in booking payload',
+                );
             } else {
               // Fallback handling for common shapes
               if (decoded is Map) {
-                if (kDebugMode) print('WaitingScreen: booking map keys -> ${decoded.keys.toList()}');
-                if (decoded['bookings'] is List && decoded['bookings'].isNotEmpty) {
+                if (kDebugMode)
+                  print(
+                    'WaitingScreen: booking map keys -> ${decoded.keys.toList()}',
+                  );
+                if (decoded['bookings'] is List &&
+                    decoded['bookings'].isNotEmpty) {
                   final bookings = decoded['bookings'];
                   for (final bk in bookings) {
                     if (bk is! Map) continue;
-                    if (kDebugMode) print('WaitingScreen: booking entry keys -> ${bk.keys.toList()}');
+                    if (kDebugMode)
+                      print(
+                        'WaitingScreen: booking entry keys -> ${bk.keys.toList()}',
+                      );
 
                     // Try recursive extraction on each booking entry
                     final extractedFromBooking = _extractParticipantsFrom(bk);
@@ -368,21 +441,39 @@ class _WaitingScreenState extends State<WaitingScreen> {
                     }
 
                     // Common shapes: booking contains a list of 'students' or a single 'user'/'student' map
-                    final maybeStudents = bk['students'] ?? bk['participants'] ?? bk['attendees'] ?? bk['users'];
+                    final maybeStudents =
+                        bk['students'] ??
+                        bk['participants'] ??
+                        bk['attendees'] ??
+                        bk['users'];
                     if (maybeStudents is List) {
-                      for (final s in maybeStudents) if (s is Map) bookingFound.add(Map<String, dynamic>.from(s));
+                      for (final s in maybeStudents)
+                        if (s is Map)
+                          bookingFound.add(Map<String, dynamic>.from(s));
                       continue;
                     }
 
-                    final maybeUser = bk['user'] ?? bk['student'] ?? bk['registrant'] ?? bk['booker'] ?? bk['booking_user'];
+                    final maybeUser =
+                        bk['user'] ??
+                        bk['student'] ??
+                        bk['registrant'] ??
+                        bk['booker'] ??
+                        bk['booking_user'];
                     if (maybeUser is Map) {
                       bookingFound.add(Map<String, dynamic>.from(maybeUser));
                       continue;
                     }
 
                     // Finally, the booking object itself might carry participant-like fields
-                    final bkKeys = bk.keys.map((k) => k.toString().toLowerCase()).toList();
-                    if (bkKeys.any((k) => k.contains('full_name') || k.contains('student_name') || k.contains('name') || k.contains('profile'))) {
+                    final bkKeys =
+                        bk.keys.map((k) => k.toString().toLowerCase()).toList();
+                    if (bkKeys.any(
+                      (k) =>
+                          k.contains('full_name') ||
+                          k.contains('student_name') ||
+                          k.contains('name') ||
+                          k.contains('profile'),
+                    )) {
                       bookingFound.add(Map<String, dynamic>.from(bk));
                       continue;
                     }
@@ -390,22 +481,38 @@ class _WaitingScreenState extends State<WaitingScreen> {
                 } else {
                   final b = decoded['booking'] ?? decoded;
                   if (b is Map) {
-                    final maybeStudents = b['students'] ?? b['participants'] ?? b['attendees'] ?? b['users'];
-                    if (maybeStudents is List) for (final s in maybeStudents) if (s is Map) bookingFound.add(Map<String, dynamic>.from(s));
+                    final maybeStudents =
+                        b['students'] ??
+                        b['participants'] ??
+                        b['attendees'] ??
+                        b['users'];
+                    if (maybeStudents is List)
+                      for (final s in maybeStudents)
+                        if (s is Map)
+                          bookingFound.add(Map<String, dynamic>.from(s));
                   }
                 }
               } else if (decoded is List && decoded.isNotEmpty) {
                 for (final it in decoded) {
                   if (it is Map) {
-                    final u = it['student'] ?? it['user'] ?? it['participant'] ?? it['students'] ?? it;
-                    if (u is Map) bookingFound.add(Map<String, dynamic>.from(u));
+                    final u =
+                        it['student'] ??
+                        it['user'] ??
+                        it['participant'] ??
+                        it['students'] ??
+                        it;
+                    if (u is Map)
+                      bookingFound.add(Map<String, dynamic>.from(u));
                   }
                 }
               }
             }
 
             if (bookingFound.isNotEmpty) {
-              if (kDebugMode) print('WaitingScreen: found ${bookingFound.length} students via booking endpoint $url');
+              if (kDebugMode)
+                print(
+                  'WaitingScreen: found ${bookingFound.length} students via booking endpoint $url',
+                );
               break;
             }
           } catch (_) {}
@@ -415,10 +522,18 @@ class _WaitingScreenState extends State<WaitingScreen> {
           // If booking entries only have user_id but no name/profile, try fetching user records
           final idsToFetch = <int>{};
           for (final p in bookingFound) {
-            final hasName = (p['full_name'] ?? p['student_name'] ?? p['name'] ?? p['user_name'] ?? p['fullName']) != null && p.values.any((v) => v is String && v.isNotEmpty);
+            final hasName =
+                (p['full_name'] ??
+                        p['student_name'] ??
+                        p['name'] ??
+                        p['user_name'] ??
+                        p['fullName']) !=
+                    null &&
+                p.values.any((v) => v is String && v.isNotEmpty);
             if (!hasName) {
               final raw = p['user_id'] ?? p['userId'] ?? p['user'];
-              if (raw is int) idsToFetch.add(raw);
+              if (raw is int)
+                idsToFetch.add(raw);
               else if (raw is String) {
                 final parsed = int.tryParse(raw);
                 if (parsed != null) idsToFetch.add(parsed);
@@ -427,7 +542,10 @@ class _WaitingScreenState extends State<WaitingScreen> {
           }
 
           if (idsToFetch.isNotEmpty) {
-            if (kDebugMode) print('WaitingScreen: will fetch user profiles for ids: $idsToFetch');
+            if (kDebugMode)
+              print(
+                'WaitingScreen: will fetch user profiles for ids: $idsToFetch',
+              );
             for (final uid in idsToFetch) {
               try {
                 final userCandidates = [
@@ -438,31 +556,63 @@ class _WaitingScreenState extends State<WaitingScreen> {
                 ];
                 for (final uurl in userCandidates) {
                   try {
-                    if (kDebugMode) print('WaitingScreen: trying user url $uurl');
-                    final uresp = await http.get(Uri.parse(uurl), headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'});
-                    if (kDebugMode) print('WaitingScreen: user url $uurl -> ${uresp.statusCode}');
+                    if (kDebugMode)
+                      print('WaitingScreen: trying user url $uurl');
+                    final uresp = await http.get(
+                      Uri.parse(uurl),
+                      headers: {
+                        if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+                      },
+                    );
+                    if (kDebugMode)
+                      print(
+                        'WaitingScreen: user url $uurl -> ${uresp.statusCode}',
+                      );
                     if (uresp.statusCode != 200) continue;
                     final udec = jsonDecode(uresp.body);
                     Map<String, dynamic>? userMap;
                     if (udec is Map) {
-                      if (udec.containsKey('user') && udec['user'] is Map) userMap = Map<String, dynamic>.from(udec['user']);
-                      else if (udec.containsKey('data') && udec['data'] is Map) userMap = Map<String, dynamic>.from(udec['data']);
-                      else if (udec.containsKey('users') && udec['users'] is List && udec['users'].isNotEmpty) {
+                      if (udec.containsKey('user') && udec['user'] is Map)
+                        userMap = Map<String, dynamic>.from(udec['user']);
+                      else if (udec.containsKey('data') && udec['data'] is Map)
+                        userMap = Map<String, dynamic>.from(udec['data']);
+                      else if (udec.containsKey('users') &&
+                          udec['users'] is List &&
+                          udec['users'].isNotEmpty) {
                         final first = udec['users'][0];
-                        if (first is Map) userMap = Map<String, dynamic>.from(first);
+                        if (first is Map)
+                          userMap = Map<String, dynamic>.from(first);
                       } else {
                         // maybe the map is the user itself
                         userMap = Map<String, dynamic>.from(udec);
                       }
-                    } else if (udec is List && udec.isNotEmpty && udec[0] is Map) {
+                    } else if (udec is List &&
+                        udec.isNotEmpty &&
+                        udec[0] is Map) {
                       userMap = Map<String, dynamic>.from(udec[0]);
                     }
 
                     if (userMap != null) {
                       // Normalize common fields and append to bookingFound
-                      final name = (userMap['full_name'] ?? userMap['name'] ?? userMap['username'] ?? userMap['user_name'] ?? '').toString();
-                      final profile = (userMap['profile_pic_url'] ?? userMap['profile'] ?? userMap['avatar'] ?? userMap['image'] ?? '').toString();
-                      bookingFound.add({'full_name': name, 'profile_pic_url': profile, 'user_id': uid});
+                      final name =
+                          (userMap['full_name'] ??
+                                  userMap['name'] ??
+                                  userMap['username'] ??
+                                  userMap['user_name'] ??
+                                  '')
+                              .toString();
+                      final profile =
+                          (userMap['profile_pic_url'] ??
+                                  userMap['profile'] ??
+                                  userMap['avatar'] ??
+                                  userMap['image'] ??
+                                  '')
+                              .toString();
+                      bookingFound.add({
+                        'full_name': name,
+                        'profile_pic_url': profile,
+                        'user_id': uid,
+                      });
                       break; // stop trying other user endpoints for this uid
                     }
                   } catch (_) {}
@@ -470,11 +620,25 @@ class _WaitingScreenState extends State<WaitingScreen> {
               } catch (_) {}
             }
           }
-          final normalized = bookingFound.map<Map<String, dynamic>>((p) {
-            final name = (p['full_name'] ?? p['student_name'] ?? p['name'] ?? p['user_name'] ?? '').toString();
-            final profile = (p['profile_pic_url'] ?? p['profile'] ?? p['avatar'] ?? p['profile_pic'] ?? p['image'] ?? '').toString();
-            return {'full_name': name, 'profile_pic_url': profile};
-          }).toList();
+          final normalized =
+              bookingFound.map<Map<String, dynamic>>((p) {
+                final name =
+                    (p['full_name'] ??
+                            p['student_name'] ??
+                            p['name'] ??
+                            p['user_name'] ??
+                            '')
+                        .toString();
+                final profile =
+                    (p['profile_pic_url'] ??
+                            p['profile'] ??
+                            p['avatar'] ??
+                            p['profile_pic'] ??
+                            p['image'] ??
+                            '')
+                        .toString();
+                return {'full_name': name, 'profile_pic_url': profile};
+              }).toList();
           if (mounted) setState(() => participants = normalized);
         }
       }
@@ -586,11 +750,22 @@ class _WaitingScreenState extends State<WaitingScreen> {
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: (participants.isNotEmpty) ? participants.length : widget.students.length,
+                itemCount:
+                    (participants.isNotEmpty)
+                        ? participants.length
+                        : widget.students.length,
                 itemBuilder: (ctx, idx) {
-                  final s = (participants.isNotEmpty) ? participants[idx] : widget.students[idx];
+                  final s =
+                      (participants.isNotEmpty)
+                          ? participants[idx]
+                          : widget.students[idx];
                   final name = (s['full_name'] ?? s['name'] ?? '').toString();
-                  final profile = (s['profile_pic_url'] ?? s['profile'] ?? s['profile_pic_url'] ?? '').toString();
+                  final profile =
+                      (s['profile_pic_url'] ??
+                              s['profile'] ??
+                              s['profile_pic_url'] ??
+                              '')
+                          .toString();
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
                     child: Column(
@@ -693,6 +868,51 @@ class _WaitingScreenState extends State<WaitingScreen> {
                                   await SharedPreferences.getInstance();
                               final currentFullName =
                                   prefs.getString('full_name') ?? '';
+                              // Resolve current user id from multiple possible stored keys or JSON blobs
+                              String resolveCurrentUserId() {
+                                final candidates = [
+                                  prefs.getString('user_id'),
+                                  prefs.getString('userId'),
+                                  prefs.getString('student_id_no'),
+                                  prefs.getString('student_id'),
+                                  prefs.getString('id'),
+                                  prefs.getString('uid'),
+                                ];
+                                for (final c in candidates) {
+                                  if (c != null &&
+                                      c.toString().trim().isNotEmpty)
+                                    return c.toString().trim();
+                                }
+                                // Try parsing stored JSON blobs
+                                for (final key in ['user', 'profile']) {
+                                  final raw = prefs.getString(key);
+                                  if (raw == null || raw.isEmpty) continue;
+                                  try {
+                                    final decoded = jsonDecode(raw);
+                                    if (decoded is Map) {
+                                      final idVal =
+                                          (decoded['id'] ??
+                                                  decoded['user_id'] ??
+                                                  decoded['student_id'] ??
+                                                  decoded['uid'])
+                                              ?.toString();
+                                      if (idVal != null &&
+                                          idVal.trim().isNotEmpty)
+                                        return idVal.trim();
+                                    }
+                                  } catch (_) {}
+                                }
+                                return '';
+                              }
+
+                              final currentUserId = resolveCurrentUserId();
+                              final isTutorOwner =
+                                  (widget.tutorId != null &&
+                                      widget.tutorId!.isNotEmpty &&
+                                      currentUserId.isNotEmpty &&
+                                      currentUserId ==
+                                          widget.tutorId!.toString().trim());
+
                               await Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -704,6 +924,8 @@ class _WaitingScreenState extends State<WaitingScreen> {
                                         tutorProfileUrl: widget.tutorProfileUrl,
                                         currentUserName: currentFullName,
                                         participants: participants,
+                                        requestModerator: isTutorOwner,
+                                        tutorId: widget.tutorId,
                                       ),
                                 ),
                               );

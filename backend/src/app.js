@@ -46,6 +46,7 @@ const notificationsRoutes = require('./routes/notifications');
 const categoriesRoutes = require('./routes/categories');
 const recommendedCategoriesRoutes = require('./routes/recommended_categories');
 const sessionRoutes = require('./routes/session');
+const jitsiRoutes = require('./routes/jitsi');
 
 // =======================
 // App Setup
@@ -138,6 +139,7 @@ mountRoute('/api/bookings', './routes/bookings', 'bookingsRoutes');
 mountRoute('/api', './routes/tutor_bookings', 'tutorBookingsRoutes');
 mountRoute('/api/notifications', './routes/notifications', 'notificationsRoutes');
 mountRoute('/api/session', './routes/session', 'sessionRoutes');
+mountRoute('/api/jitsi', './routes/jitsi', 'jitsiRoutes');
 // Uploads (images etc.) from admin/php or other services
 mountRoute('/api/upload', './routes/upload', 'uploadRoutes');
 
